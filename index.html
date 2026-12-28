@@ -1,53 +1,63 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Money Pile Send — Cash Visualiser</title>
-    <meta
-      name="description"
-      content="Interactive banknote pile visualiser across 14 currencies. Visualiser only — does not send or convert real money."
-    />
-    <link rel="stylesheet" href="styles.css" />
-  </head>
-  <body>
-    <div class="app-shell">
-      <header class="top-bar">
-        <div class="brand">
-          <h1 class="brand-title">Money Pile</h1>
-          <span class="brand-subtitle">Cash visualiser</span>
-        </div>
-
-        <div class="country-control">
-          <label for="country-select" class="country-label">Currency</label>
-          <div class="select-wrap">
-            <select id="country-select" class="country-select" aria-label="Select country and currency"></select>
-            <svg class="select-chevron" viewBox="0 0 16 16" aria-hidden="true">
-              <path
-                d="M4 6l4 4 4-4"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.8"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Money Pile Send — Cash Visualiser</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="page-shell">
+    <main class="main-wrap">
+      <section class="card" aria-label="Cash pile visualiser">
+        <header class="card-top">
+          <div class="brand-title">
+            <h1>Money Pile Send</h1>
+            <p class="subtitle">Physical cash scale visualiser</p>
           </div>
-        </div>
-      </header>
-
-      <main class="stage-wrap">
-        <section class="card" aria-label="Cash amount composer">
-          <div class="card-body">
-            <div class="pile-stage" id="pile-stage" aria-hidden="true">
-              <svg id="bill-defs" class="bill-defs" aria-hidden="true"></svg>
-              <div class="pile-canvas" id="pile-canvas"></div>
+          <div class="country-control">
+            <label for="country-select" class="country-label">Currency</label>
+            <div class="select-wrap">
+              <select id="country-select" class="country-select" aria-label="Select country and currency">
+                <option value="USD">United States (USD)</option>
+                <option value="GBP">United Kingdom (GBP)</option>
+                <option value="EUR">Eurozone (EUR)</option>
+                <option value="IRR">Iran (IRR / Toman)</option>
+                <option value="AED">UAE (AED)</option>
+                <option value="SAR">Saudi Arabia (SAR)</option>
+                <option value="TRY">Türkiye (TRY)</option>
+                <option value="INR">India (INR)</option>
+                <option value="JPY">Japan (JPY)</option>
+                <option value="CNY">China (CNY)</option>
+                <option value="CAD">Canada (CAD)</option>
+                <option value="AUD">Australia (AUD)</option>
+                <option value="BRL">Brazil (BRL)</option>
+                <option value="CHF">Switzerland (CHF)</option>
+              </select>
+              <svg class="select-chevron" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <path d="M5.5 7.75L10 12.25L14.5 7.75" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
             </div>
+          </div>
+        </header>
 
-            <div class="amount-panel">
+        <div class="card-body">
+          <div class="pile-column">
+            <div id="pile-stage" class="pile-stage" aria-hidden="true">
+              <div class="pile-shadow-pad"></div>
+              <div id="pile-empty" class="pile-empty">
+                <span>Enter an amount</span>
+              </div>
+              <div id="pile-layer" class="pile-layer"></div>
+            </div>
+            <p id="pile-scale-note" class="pile-scale-note" aria-live="polite"></p>
+          </div>
+
+          <div class="controls-column">
+            <div class="amount-row">
               <label for="amount-input" class="sr-only">Amount</label>
-              <div class="amount-row" id="amount-row">
-                <span class="currency-symbol" id="currency-symbol-prefix">$</span>
+              <div class="amount-box" id="amount-box">
+                <span id="currency-prefix" class="currency-symbol">$</span>
                 <input
                   id="amount-input"
                   class="amount-input"
@@ -55,48 +65,62 @@
                   inputmode="numeric"
                   autocomplete="off"
                   spellcheck="false"
-                  placeholder="0"
+                  value="100"
                   aria-describedby="breakdown-line"
-                />
-                <span class="currency-symbol currency-symbol-suffix is-hidden" id="currency-symbol-suffix"></span>
+                >
+                <span id="currency-suffix" class="currency-symbol currency-suffix" hidden></span>
               </div>
+              <button id="clear-btn" type="button" class="clear-btn" aria-label="Clear amount">
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <path d="M6 6L14 14M14 6L6 14" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+                </svg>
+                <span>Clear</span>
+              </button>
+            </div>
 
-              <div class="input-actions">
-                <button type="button" class="clear-btn" id="clear-btn" aria-label="Clear amount">
-                  Clear
-                </button>
-              </div>
+            <div class="presets-wrap" role="group" aria-label="Amount presets">
+              <button type="button" class="preset-chip" data-preset="1">1</button>
+              <button type="button" class="preset-chip" data-preset="10">10</button>
+              <button type="button" class="preset-chip" data-preset="100">100</button>
+              <button type="button" class="preset-chip" data-preset="1000">1K</button>
+              <button type="button" class="preset-chip" data-preset="10000">10K</button>
+              <button type="button" class="preset-chip" data-preset="100000">100K</button>
+              <button type="button" class="preset-chip" data-preset="1000000">1M</button>
+              <button type="button" class="preset-chip" data-preset="10000000">10M</button>
+            </div>
+
+            <div class="breakdown-wrap">
+              <p id="breakdown-line" class="breakdown-line" aria-live="polite"></p>
             </div>
           </div>
+        </div>
 
-          <div class="presets-row" role="group" aria-label="Preset amounts">
-            <button type="button" class="preset-chip" data-preset="1">1</button>
-            <button type="button" class="preset-chip" data-preset="10">10</button>
-            <button type="button" class="preset-chip" data-preset="100">100</button>
-            <button type="button" class="preset-chip" data-preset="1000">1K</button>
-            <button type="button" class="preset-chip" data-preset="10000">10K</button>
-            <button type="button" class="preset-chip" data-preset="100000">100K</button>
-            <button type="button" class="preset-chip" data-preset="1000000">1M</button>
-            <button type="button" class="preset-chip" data-preset="10000000">10M</button>
-          </div>
-
-          <p class="breakdown-line" id="breakdown-line" aria-live="polite"></p>
-
-          <button type="button" class="send-btn" id="send-btn" aria-live="polite">
-            <span class="send-btn-icon" id="send-btn-icon" aria-hidden="true"></span>
-            <span class="send-btn-text" id="send-btn-text">Send $0</span>
+        <div class="card-footer-action">
+          <button id="send-btn" type="button" class="send-btn">
+            <span class="send-btn-content">
+              <svg class="btn-spinner" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <circle class="spinner-track" cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2.5"/>
+                <path class="spinner-arc" d="M12 3a9 9 0 0 1 9 9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+              </svg>
+              <svg class="btn-check" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M5 12.5L9.5 17L19 7.5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span id="send-btn-label" class="send-btn-label">Send $100</span>
+            </span>
           </button>
-        </section>
-      </main>
+        </div>
+      </section>
+    </main>
 
-      <footer class="site-footer">
-        <p>
-          Honest notice: this is a cash visualiser only. It does not send, store, or convert real
-          money, and all banknotes are simplified geometric illustrations.
-        </p>
-      </footer>
-    </div>
+    <footer class="site-footer">
+      <p>
+        Cash visualiser only — this app does not send, store, or convert real money.
+        Banknote photos are shown for visualisation only and not for reproduction.
+        AED, CAD, AUD, and CNY notes are drawn illustrations because no freely licensed real photo was available.
+      </p>
+    </footer>
+  </div>
 
-    <script src="app.js"></script>
-  </body>
+  <script src="app.js"></script>
+</body>
 </html>

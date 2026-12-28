@@ -1,1029 +1,1219 @@
 (() => {
   "use strict";
 
-  const MAX_AMOUNT = 999999999;
-  const MAX_RENDERED_BILLS = 220;
-  const DEFAULT_AMOUNT = 245;
+  const MAX_RENDERED_ELEMENTS = 216;
+  const MAX_INPUT_DIGITS = 11;
 
-  const COUNTRIES = [
-    {
-      id: "USD",
-      name: "United States",
+  // Helpers to build detailed SVG banknote data URIs for AED, CAD, AUD, CNY
+  function makeSvgNoteDataUri(opts) {
+    const {
+      bg1,
+      bg2,
+      accent,
+      ink,
+      code,
+      denomLabel,
+      title,
+      patternSeed = 1
+    } = opts;
+
+    const svg = `
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 160">
+  <defs>
+    <linearGradient id="g${patternSeed}" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="${bg1}"/>
+      <stop offset="100%" stop-color="${bg2}"/>
+    </linearGradient>
+    <pattern id="p${patternSeed}" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="10" cy="10" r="8" fill="none" stroke="${accent}" stroke-width="0.6" stroke-opacity="0.22"/>
+      <path d="M0 10H20M10 0V20" stroke="${accent}" stroke-width="0.4" stroke-opacity="0.14"/>
+    </pattern>
+  </defs>
+  <rect width="320" height="160" fill="url(#g${patternSeed})"/>
+  <rect x="7" y="7" width="306" height="146" rx="4" fill="url(#p${patternSeed})" stroke="${ink}" stroke-opacity="0.35" stroke-width="1.5"/>
+  <rect x="13" y="13" width="294" height="134" rx="2" fill="none" stroke="${accent}" stroke-opacity="0.48" stroke-width="1"/>
+  <circle cx="72" cy="80" r="36" fill="${accent}" fill-opacity="0.14" stroke="${ink}" stroke-opacity="0.22" stroke-width="1"/>
+  <circle cx="72" cy="80" r="24" fill="none" stroke="${ink}" stroke-opacity="0.28" stroke-dasharray="3 2" stroke-width="1"/>
+  <ellipse cx="226" cy="84" rx="44" ry="30" fill="${accent}" fill-opacity="0.16" stroke="${ink}" stroke-opacity="0.2" stroke-width="1"/>
+  <rect x="150" y="13" width="12" height="134" fill="${accent}" fill-opacity="0.22"/>
+  <line x1="156" y1="13" x2="156" y2="147" stroke="${ink}" stroke-opacity="0.3" stroke-dasharray="4 4" stroke-width="1.2"/>
+  <text x="24" y="37" font-family="Georgia, serif" font-size="22" font-weight="700" fill="${ink}">${denomLabel}</text>
+  <text x="296" y="37" text-anchor="end" font-family="Georgia, serif" font-size="22" font-weight="700" fill="${ink}">${denomLabel}</text>
+  <text x="24" y="136" font-family="Georgia, serif" font-size="18" font-weight="700" fill="${ink}">${denomLabel}</text>
+  <text x="296" y="136" text-anchor="end" font-family="Georgia, serif" font-size="20" font-weight="700" fill="${ink}">${denomLabel}</text>
+  <text x="160" y="34" text-anchor="middle" font-family="Arial, sans-serif" font-size="9.5" font-weight="700" letter-spacing="1.6" fill="${ink}" fill-opacity="0.78">${title}</text>
+  <text x="226" y="89" text-anchor="middle" font-family="Georgia, serif" font-size="24" font-weight="700" fill="${ink}" fill-opacity="0.75">${code}</text>
+</svg>`.trim();
+
+    return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg);
+  }
+
+  const DRAWN_NOTES = {
+    AED: {
+      1000: makeSvgNoteDataUri({
+        bg1: "#dce7e4",
+        bg2: "#c2d4cf",
+        accent: "#0f766e",
+        ink: "#134e4a",
+        code: "AED",
+        denomLabel: "1000",
+        title: "UNITED ARAB EMIRATES CENTRAL BANK",
+        patternSeed: 101
+      }),
+      500: makeSvgNoteDataUri({
+        bg1: "#dce7f4",
+        bg2: "#c3d5ec",
+        accent: "#1d4ed8",
+        ink: "#1e3a8a",
+        code: "AED",
+        denomLabel: "500",
+        title: "UNITED ARAB EMIRATES CENTRAL BANK",
+        patternSeed: 102
+      }),
+      100: makeSvgNoteDataUri({
+        bg1: "#f3dfe5",
+        bg2: "#e4c2cd",
+        accent: "#be185d",
+        ink: "#831843",
+        code: "AED",
+        denomLabel: "100",
+        title: "UNITED ARAB EMIRATES CENTRAL BANK",
+        patternSeed: 103
+      })
+    },
+    CAD: {
+      100: makeSvgNoteDataUri({
+        bg1: "#f1e5d3",
+        bg2: "#dfcba9",
+        accent: "#a16207",
+        ink: "#713f12",
+        code: "CAD",
+        denomLabel: "$100",
+        title: "BANK OF CANADA / BANQUE DU CANADA",
+        patternSeed: 201
+      }),
+      50: makeSvgNoteDataUri({
+        bg1: "#f6dddd",
+        bg2: "#e8bebe",
+        accent: "#b91c1c",
+        ink: "#7f1d1d",
+        code: "CAD",
+        denomLabel: "$50",
+        title: "BANK OF CANADA / BANQUE DU CANADA",
+        patternSeed: 202
+      }),
+      20: makeSvgNoteDataUri({
+        bg1: "#def0e1",
+        bg2: "#bedec4",
+        accent: "#15803d",
+        ink: "#14532d",
+        code: "CAD",
+        denomLabel: "$20",
+        title: "BANK OF CANADA / BANQUE DU CANADA",
+        patternSeed: 203
+      })
+    },
+    AUD: {
+      100: makeSvgNoteDataUri({
+        bg1: "#ddf0e4",
+        bg2: "#bde0ca",
+        accent: "#15803d",
+        ink: "#14532d",
+        code: "AUD",
+        denomLabel: "$100",
+        title: "AUSTRALIA LEGAL TENDER",
+        patternSeed: 301
+      }),
+      50: makeSvgNoteDataUri({
+        bg1: "#faf0c8",
+        bg2: "#f0dd93",
+        accent: "#ca8a04",
+        ink: "#713f12",
+        code: "AUD",
+        denomLabel: "$50",
+        title: "AUSTRALIA LEGAL TENDER",
+        patternSeed: 302
+      }),
+      20: makeSvgNoteDataUri({
+        bg1: "#fae2d7",
+        bg2: "#f0c2ae",
+        accent: "#c2410c",
+        ink: "#7c2d12",
+        code: "AUD",
+        denomLabel: "$20",
+        title: "AUSTRALIA LEGAL TENDER",
+        patternSeed: 303
+      })
+    },
+    CNY: {
+      100: makeSvgNoteDataUri({
+        bg1: "#f7dce0",
+        bg2: "#eab9c1",
+        accent: "#be123c",
+        ink: "#881337",
+        code: "CNY",
+        denomLabel: "100",
+        title: "PEOPLE'S BANK OF CHINA",
+        patternSeed: 401
+      }),
+      50: makeSvgNoteDataUri({
+        bg1: "#d8eee4",
+        bg2: "#b7decb",
+        accent: "#047857",
+        ink: "#064e3b",
+        code: "CNY",
+        denomLabel: "50",
+        title: "PEOPLE'S BANK OF CHINA",
+        patternSeed: 402
+      }),
+      20: makeSvgNoteDataUri({
+        bg1: "#f4e5d2",
+        bg2: "#e4cab0",
+        accent: "#b45309",
+        ink: "#78350f",
+        code: "CNY",
+        denomLabel: "20",
+        title: "PEOPLE'S BANK OF CHINA",
+        patternSeed: 403
+      })
+    }
+  };
+
+  const CURRENCIES = {
+    USD: {
       code: "USD",
+      country: "United States",
       symbol: "$",
-      symbolPos: "prefix",
+      symbolPosition: "prefix",
       locale: "en-US",
-      unitLabel: "note",
-      denominations: [100, 50, 20, 10, 5, 2, 1],
-      palette: {
-        100: { bg: "#c5d6cc", accent: "#3b5d50", ink: "#1b3029", foil: "#89a89d" },
-        50: { bg: "#dec8be", accent: "#7a4842", ink: "#3a2220", foil: "#ba948d" },
-        20: { bg: "#cde0c6", accent: "#3f6b47", ink: "#1e3723", foil: "#91b894" },
-        10: { bg: "#e7d1b4", accent: "#8c5930", ink: "#3f2715", foil: "#c49c74" },
-        5: { bg: "#d9cfe0", accent: "#655178", ink: "#2e2438", foil: "#a692ba" },
-        2: { bg: "#cfe0cc", accent: "#456642", ink: "#1f331e", foil: "#94b08e" },
-        1: { bg: "#d3ded0", accent: "#3b593c", ink: "#1b2e1c", foil: "#8fa890" },
-      },
-    },
-    {
-      id: "GBP",
-      name: "United Kingdom",
-      code: "GBP",
-      symbol: "£",
-      symbolPos: "prefix",
-      locale: "en-GB",
-      unitLabel: "note",
-      denominations: [50, 20, 10, 5],
-      palette: {
-        50: { bg: "#e9c2c6", accent: "#a12b3a", ink: "#4d121a", foil: "#cf828c" },
-        20: { bg: "#d8c8ea", accent: "#633791", ink: "#2f1848", foil: "#a98bc9" },
-        10: { bg: "#ecd0b4", accent: "#a85824", ink: "#4c260e", foil: "#cf9970" },
-        5: { bg: "#bfe2e0", accent: "#1d7572", ink: "#0b3938", foil: "#78b5b2" },
-      },
-    },
-    {
-      id: "EUR",
-      name: "Eurozone",
-      code: "EUR",
-      symbol: "€",
-      symbolPos: "prefix",
-      locale: "de-DE",
-      unitLabel: "note",
-      denominations: [500, 200, 100, 50, 20, 10, 5],
-      palette: {
-        500: { bg: "#dfcae6", accent: "#7a3e8c", ink: "#391b42", foil: "#b48cc2" },
-        200: { bg: "#efe0a8", accent: "#997718", ink: "#473608", foil: "#cfb25d" },
-        100: { bg: "#cae4bf", accent: "#3c7d33", ink: "#1a3b15", foil: "#8cc282" },
-        50: { bg: "#f0cfb2", accent: "#b85c24", ink: "#52260c", foil: "#d4956a" },
-        20: { bg: "#c3dcf0", accent: "#28649e", ink: "#102d4a", foil: "#7caad4" },
-        10: { bg: "#ecc5c3", accent: "#a63a37", ink: "#4a1716", foil: "#cc8684" },
-        5: { bg: "#d7dfe0", accent: "#55686b", ink: "#232d2e", foil: "#9eadb0" },
-      },
-    },
-    {
-      id: "IRR",
-      name: "Iran (Toman)",
-      code: "IRR",
-      symbol: "تومان",
-      symbolPos: "suffix",
-      locale: "fa-IR",
-      unitLabel: "note",
-      denominations: [100000, 50000, 20000, 10000, 5000, 2000, 1000, 500, 200, 100],
-      palette: {
-        100000: { bg: "#c0ded6", accent: "#1d6b58", ink: "#0d362c", foil: "#79b5a6" },
-        50000: { bg: "#d8cbe8", accent: "#663d94", ink: "#2e1947", foil: "#a689c7" },
-        20000: { bg: "#c6ddf0", accent: "#266596", ink: "#102f47", foil: "#7eaad1" },
-        10000: { bg: "#cde2c4", accent: "#3b7333", ink: "#193615", foil: "#8eb886" },
-        5000: { bg: "#ebd1bc", accent: "#9e552d", ink: "#472310", foil: "#c99575" },
-        2000: { bg: "#ccd8e3", accent: "#426280", ink: "#1c2d3d", foil: "#8ea5ba" },
-        1000: { bg: "#e6cbc9", accent: "#8c4743", ink: "#401e1c", foil: "#bf8c88" },
-        500: { bg: "#dde0c8", accent: "#6b703d", ink: "#303319", foil: "#b0b386" },
-        200: { bg: "#c7e3e0", accent: "#2d756e", ink: "#123632", foil: "#80b8b2" },
-        100: { bg: "#dfd5e0", accent: "#6e5673", ink: "#332636", foil: "#ad97b3" },
-      },
-    },
-    {
-      id: "AED",
-      name: "United Arab Emirates",
-      code: "AED",
-      symbol: "AED",
-      symbolPos: "prefix",
-      locale: "en-AE",
-      unitLabel: "note",
-      denominations: [1000, 500, 200, 100, 50, 20, 10, 5],
-      palette: {
-        1000: { bg: "#c8ded9", accent: "#286b60", ink: "#11332d", foil: "#80b5ac" },
-        500: { bg: "#c5d3ea", accent: "#274e8a", ink: "#112442", foil: "#829ec9" },
-        200: { bg: "#e6dcb8", accent: "#876f28", ink: "#3d3210", foil: "#bfb077" },
-        100: { bg: "#ecc7cf", accent: "#9e354d", ink: "#471521", foil: "#cc8695" },
-        50: { bg: "#dad0ea", accent: "#634894", ink: "#2b1e45", foil: "#a692c9" },
-        20: { bg: "#c7e3dc", accent: "#287a6a", ink: "#103830", foil: "#80bdb0" },
-        10: { bg: "#cde3c6", accent: "#3a7a30", ink: "#183813", foil: "#8dbd84" },
-        5: { bg: "#ecd0bd", accent: "#99532b", ink: "#452310", foil: "#c79473" },
-      },
-    },
-    {
-      id: "SAR",
-      name: "Saudi Arabia",
-      code: "SAR",
-      symbol: "SAR",
-      symbolPos: "prefix",
-      locale: "en-SA",
-      unitLabel: "note",
-      denominations: [500, 200, 100, 50, 20, 10, 5],
-      palette: {
-        500: { bg: "#c2d8ee", accent: "#245c96", ink: "#0e2a47", foil: "#7ca5cf" },
-        200: { bg: "#d4dcd0", accent: "#526b49", ink: "#24301f", foil: "#9cb094" },
-        100: { bg: "#ebc6c8", accent: "#9c333b", ink: "#471418", foil: "#c9858a" },
-        50: { bg: "#c7e3cf", accent: "#287844", ink: "#10381e", foil: "#80bd94" },
-        20: { bg: "#e3deb8", accent: "#7d7026", ink: "#38320e", foil: "#bdb375" },
-        10: { bg: "#ecd0bc", accent: "#965429", ink: "#45240f", foil: "#c79371" },
-        5: { bg: "#dccde8", accent: "#69448a", ink: "#2f1d40", foil: "#ab8ec4" },
-      },
-    },
-    {
-      id: "TRY",
-      name: "Türkiye",
-      code: "TRY",
-      symbol: "₺",
-      symbolPos: "prefix",
-      locale: "tr-TR",
-      unitLabel: "note",
-      denominations: [200, 100, 50, 20, 10, 5],
-      palette: {
-        200: { bg: "#e2cde0", accent: "#804579", ink: "#3b1d37", foil: "#b88ab3" },
-        100: { bg: "#c4dcf0", accent: "#286499", ink: "#102e47", foil: "#7eaad1" },
-        50: { bg: "#f0d0b4", accent: "#b05921", ink: "#4d250c", foil: "#d4986c" },
-        20: { bg: "#cde4c2", accent: "#437d31", ink: "#1c3813", foil: "#91bd82" },
-        10: { bg: "#edc8ca", accent: "#a3363d", ink: "#4a1519", foil: "#cf888c" },
-        5: { bg: "#dfd2cc", accent: "#755649", ink: "#36251f", foil: "#b3998f" },
-      },
-    },
-    {
-      id: "INR",
-      name: "India",
-      code: "INR",
-      symbol: "₹",
-      symbolPos: "prefix",
-      locale: "en-IN",
-      unitLabel: "note",
-      denominations: [500, 200, 100, 50, 20, 10],
-      palette: {
-        500: { bg: "#d5dad6", accent: "#556158", ink: "#242b26", foil: "#9da8a0" },
-        200: { bg: "#f2dc9b", accent: "#a87613", ink: "#4a3306", foil: "#d4b057" },
-        100: { bg: "#dacce8", accent: "#67468c", ink: "#2f1e42", foil: "#a88ec4" },
-        50: { bg: "#bde3eb", accent: "#1c768a", ink: "#0a3740", foil: "#77b7c4" },
-        20: { bg: "#e2e6b3", accent: "#6f7822", ink: "#32360d", foil: "#b5ba6e" },
-        10: { bg: "#e0cbbd", accent: "#7a4d34", ink: "#382216", foil: "#b5917d" },
-      },
-    },
-    {
-      id: "JPY",
-      name: "Japan",
-      code: "JPY",
-      symbol: "¥",
-      symbolPos: "prefix",
-      locale: "ja-JP",
-      unitLabel: "note",
-      denominations: [10000, 5000, 2000, 1000],
-      palette: {
-        10000: { bg: "#e8d5bf", accent: "#8c5f32", ink: "#402a14", foil: "#bf9b75" },
-        5000: { bg: "#ddd0e8", accent: "#6a4987", ink: "#2f1f3d", foil: "#ac92c2" },
-        2000: { bg: "#cde2cc", accent: "#3e733b", ink: "#1a3619", foil: "#8cb88a" },
-        1000: { bg: "#c8d9e8", accent: "#345d82", ink: "#15293b", foil: "#85a5c2" },
-      },
-    },
-    {
-      id: "CNY",
-      name: "China",
-      code: "CNY",
-      symbol: "CN¥",
-      symbolPos: "prefix",
-      locale: "zh-CN",
-      unitLabel: "note",
+      persianDigits: false,
       denominations: [100, 50, 20, 10, 5, 1],
-      palette: {
-        100: { bg: "#ecc5ca", accent: "#a63241", ink: "#4a131a", foil: "#cf848e" },
-        50: { bg: "#c4e2d3", accent: "#277853", ink: "#0f3825", foil: "#7dbd9e" },
-        20: { bg: "#e8d2bc", accent: "#8f592c", ink: "#402611", foil: "#bf9673" },
-        10: { bg: "#c5dcf0", accent: "#296499", ink: "#102d47", foil: "#7eaad1" },
-        5: { bg: "#dbd0ea", accent: "#65488f", ink: "#2d1e42", foil: "#a891c7" },
-        1: { bg: "#d8e0c3", accent: "#617335", ink: "#2b3316", foil: "#a5b382" },
+      notePhotos: {
+        100: { src: "assets/usd-100.jpg", label: "$100", frameClass: "" },
+        50: { src: "assets/usd-50.jpg", label: "$50", frameClass: "" },
+        1: { src: "assets/usd-1.jpg", label: "$1", frameClass: "" }
       },
+      pickNote(amount, index, isStack) {
+        if (isStack) {
+          if (amount < 2000) return this.notePhotos[50];
+          return index % 5 === 4 ? this.notePhotos[50] : this.notePhotos[100];
+        }
+        if (amount < 50) return this.notePhotos[1];
+        if (amount < 200) {
+          const mod = index % 4;
+          if (mod === 0 && amount >= 100) return this.notePhotos[100];
+          if (mod === 1 || mod === 2) return this.notePhotos[50];
+          return this.notePhotos[1];
+        }
+        if (amount < 10000) {
+          const mod = index % 6;
+          if (mod <= 2) return this.notePhotos[100];
+          if (mod <= 4) return this.notePhotos[50];
+          return this.notePhotos[1];
+        }
+        const mod = index % 10;
+        if (mod <= 6) return this.notePhotos[100];
+        if (mod <= 8) return this.notePhotos[50];
+        return this.notePhotos[1];
+      }
     },
-    {
-      id: "CAD",
-      name: "Canada",
+    GBP: {
+      code: "GBP",
+      country: "United Kingdom",
+      symbol: "£",
+      symbolPosition: "prefix",
+      locale: "en-GB",
+      persianDigits: false,
+      denominations: [50, 20, 10, 5, 2, 1],
+      singlePhoto: { src: "assets/gbp-50.jpg", label: "£50", frameClass: "bill-img--gbp" }
+    },
+    EUR: {
+      code: "EUR",
+      country: "Eurozone",
+      symbol: "€",
+      symbolPosition: "prefix",
+      locale: "en-IE",
+      persianDigits: false,
+      denominations: [500, 200, 100, 50, 20, 10, 5, 2, 1],
+      singlePhoto: { src: "assets/eur-100.jpg", label: "€100", frameClass: "" }
+    },
+    IRR: {
+      code: "IRR",
+      country: "Iran",
+      symbol: "تومان",
+      symbolPosition: "suffix",
+      locale: "fa-IR",
+      persianDigits: true,
+      denominations: [100000, 50000, 10000, 5000, 2000, 1000, 500, 200, 100, 50, 10, 5, 1],
+      singlePhoto: { src: "assets/irr-10000.jpg", label: "۱٬۰۰۰ تومان", frameClass: "" }
+    },
+    AED: {
+      code: "AED",
+      country: "UAE",
+      symbol: "AED ",
+      symbolPosition: "prefix",
+      locale: "en-AE",
+      persianDigits: false,
+      denominations: [1000, 500, 200, 100, 50, 20, 10, 5, 1],
+      drawn: true,
+      pickNote(amount, index, isStack) {
+        if (isStack) {
+          return index % 4 === 3
+            ? { src: DRAWN_NOTES.AED[500], label: "500 AED", frameClass: "" }
+            : { src: DRAWN_NOTES.AED[1000], label: "1000 AED", frameClass: "" };
+        }
+        if (amount < 500) return { src: DRAWN_NOTES.AED[100], label: "100 AED", frameClass: "" };
+        if (amount < 2000) {
+          return index % 2 === 0
+            ? { src: DRAWN_NOTES.AED[500], label: "500 AED", frameClass: "" }
+            : { src: DRAWN_NOTES.AED[100], label: "100 AED", frameClass: "" };
+        }
+        const mod = index % 5;
+        if (mod <= 2) return { src: DRAWN_NOTES.AED[1000], label: "1000 AED", frameClass: "" };
+        if (mod === 3) return { src: DRAWN_NOTES.AED[500], label: "500 AED", frameClass: "" };
+        return { src: DRAWN_NOTES.AED[100], label: "100 AED", frameClass: "" };
+      }
+    },
+    SAR: {
+      code: "SAR",
+      country: "Saudi Arabia",
+      symbol: "SAR ",
+      symbolPosition: "prefix",
+      locale: "en-SA",
+      persianDigits: false,
+      denominations: [500, 200, 100, 50, 10, 5, 2, 1],
+      singlePhoto: { src: "assets/sar-10.jpg", label: "10 SAR", frameClass: "bill-img--sar" }
+    },
+    TRY: {
+      code: "TRY",
+      country: "Türkiye",
+      symbol: "₺",
+      symbolPosition: "prefix",
+      locale: "tr-TR",
+      persianDigits: false,
+      denominations: [200, 100, 50, 20, 10, 5, 1],
+      singlePhoto: { src: "assets/try-200.jpg", label: "₺200", frameClass: "" }
+    },
+    INR: {
+      code: "INR",
+      country: "India",
+      symbol: "₹",
+      symbolPosition: "prefix",
+      locale: "en-IN",
+      persianDigits: false,
+      denominations: [500, 200, 100, 50, 20, 10, 5, 2, 1],
+      singlePhoto: { src: "assets/inr-500.jpg", label: "₹500", frameClass: "" }
+    },
+    JPY: {
+      code: "JPY",
+      country: "Japan",
+      symbol: "¥",
+      symbolPosition: "prefix",
+      locale: "ja-JP",
+      persianDigits: false,
+      denominations: [10000, 5000, 2000, 1000, 500, 100, 50, 10, 5, 1],
+      singlePhoto: { src: "assets/jpy-10000.jpg", label: "¥10,000", frameClass: "" }
+    },
+    CNY: {
+      code: "CNY",
+      country: "China",
+      symbol: "CN¥",
+      symbolPosition: "prefix",
+      locale: "zh-CN",
+      persianDigits: false,
+      denominations: [100, 50, 20, 10, 5, 1],
+      drawn: true,
+      pickNote(amount, index, isStack) {
+        if (isStack) {
+          return index % 5 === 4
+            ? { src: DRAWN_NOTES.CNY[50], label: "¥50", frameClass: "" }
+            : { src: DRAWN_NOTES.CNY[100], label: "¥100", frameClass: "" };
+        }
+        if (amount < 50) return { src: DRAWN_NOTES.CNY[20], label: "¥20", frameClass: "" };
+        if (amount < 200) {
+          return index % 2 === 0
+            ? { src: DRAWN_NOTES.CNY[50], label: "¥50", frameClass: "" }
+            : { src: DRAWN_NOTES.CNY[20], label: "¥20", frameClass: "" };
+        }
+        const mod = index % 5;
+        if (mod <= 2) return { src: DRAWN_NOTES.CNY[100], label: "¥100", frameClass: "" };
+        if (mod === 3) return { src: DRAWN_NOTES.CNY[50], label: "¥50", frameClass: "" };
+        return { src: DRAWN_NOTES.CNY[20], label: "¥20", frameClass: "" };
+      }
+    },
+    CAD: {
       code: "CAD",
+      country: "Canada",
       symbol: "CA$",
-      symbolPos: "prefix",
+      symbolPosition: "prefix",
       locale: "en-CA",
-      unitLabel: "note",
-      denominations: [100, 50, 20, 10, 5],
-      palette: {
-        100: { bg: "#e8d6be", accent: "#8a612d", ink: "#402b11", foil: "#bf9c71" },
-        50: { bg: "#ecc5c7", accent: "#a33339", ink: "#4a1417", foil: "#cf8488" },
-        20: { bg: "#c6e6cc", accent: "#277d3d", ink: "#0f381a", foil: "#7dc28e" },
-        10: { bg: "#dacbe8", accent: "#65418a", ink: "#2e1b42", foil: "#a78bc4" },
-        5: { bg: "#c4dcf2", accent: "#25629e", ink: "#0f2c4a", foil: "#7caad6" },
-      },
+      persianDigits: false,
+      denominations: [100, 50, 20, 10, 5, 2, 1],
+      drawn: true,
+      pickNote(amount, index, isStack) {
+        if (isStack) {
+          return index % 5 === 4
+            ? { src: DRAWN_NOTES.CAD[50], label: "$50", frameClass: "" }
+            : { src: DRAWN_NOTES.CAD[100], label: "$100", frameClass: "" };
+        }
+        if (amount < 50) return { src: DRAWN_NOTES.CAD[20], label: "$20", frameClass: "" };
+        if (amount < 200) {
+          return index % 2 === 0
+            ? { src: DRAWN_NOTES.CAD[50], label: "$50", frameClass: "" }
+            : { src: DRAWN_NOTES.CAD[20], label: "$20", frameClass: "" };
+        }
+        const mod = index % 5;
+        if (mod <= 2) return { src: DRAWN_NOTES.CAD[100], label: "$100", frameClass: "" };
+        if (mod === 3) return { src: DRAWN_NOTES.CAD[50], label: "$50", frameClass: "" };
+        return { src: DRAWN_NOTES.CAD[20], label: "$20", frameClass: "" };
+      }
     },
-    {
-      id: "AUD",
-      name: "Australia",
+    AUD: {
       code: "AUD",
+      country: "Australia",
       symbol: "A$",
-      symbolPos: "prefix",
+      symbolPosition: "prefix",
       locale: "en-AU",
-      unitLabel: "note",
-      denominations: [100, 50, 20, 10, 5],
-      palette: {
-        100: { bg: "#c8e6c6", accent: "#2f7d32", ink: "#123814", foil: "#82c284" },
-        50: { bg: "#f2e09e", accent: "#9e7415", ink: "#473306", foil: "#d1b25a" },
-        20: { bg: "#f0c9bd", accent: "#ad462b", ink: "#4d1c10", foil: "#d48d7b" },
-        10: { bg: "#c4dff2", accent: "#25699c", ink: "#0f304a", foil: "#7badcf" },
-        5: { bg: "#eccae0", accent: "#943b76", ink: "#451836", foil: "#c989b4" },
-      },
+      persianDigits: false,
+      denominations: [100, 50, 20, 10, 5, 2, 1],
+      drawn: true,
+      pickNote(amount, index, isStack) {
+        if (isStack) {
+          return index % 5 === 4
+            ? { src: DRAWN_NOTES.AUD[50], label: "$50", frameClass: "" }
+            : { src: DRAWN_NOTES.AUD[100], label: "$100", frameClass: "" };
+        }
+        if (amount < 50) return { src: DRAWN_NOTES.AUD[20], label: "$20", frameClass: "" };
+        if (amount < 200) {
+          return index % 2 === 0
+            ? { src: DRAWN_NOTES.AUD[50], label: "$50", frameClass: "" }
+            : { src: DRAWN_NOTES.AUD[20], label: "$20", frameClass: "" };
+        }
+        const mod = index % 5;
+        if (mod <= 2) return { src: DRAWN_NOTES.AUD[100], label: "$100", frameClass: "" };
+        if (mod === 3) return { src: DRAWN_NOTES.AUD[50], label: "$50", frameClass: "" };
+        return { src: DRAWN_NOTES.AUD[20], label: "$20", frameClass: "" };
+      }
     },
-    {
-      id: "BRL",
-      name: "Brazil",
+    BRL: {
       code: "BRL",
-      symbol: "R$",
-      symbolPos: "prefix",
+      country: "Brazil",
+      symbol: "R$ ",
+      symbolPosition: "prefix",
       locale: "pt-BR",
-      unitLabel: "note",
-      denominations: [200, 100, 50, 20, 10, 5, 2],
-      palette: {
-        200: { bg: "#d6d9db", accent: "#586066", ink: "#262a2e", foil: "#9ea5ab" },
-        100: { bg: "#bfe3e8", accent: "#1e7685", ink: "#0b363d", foil: "#79b8c2" },
-        50: { bg: "#ebd3b5", accent: "#965e24", ink: "#452a0e", foil: "#c79c6b" },
-        20: { bg: "#f0df9e", accent: "#997517", ink: "#453408", foil: "#cfb259" },
-        10: { bg: "#ebc7ce", accent: "#9c384e", ink: "#471621", foil: "#cc8695" },
-        5: { bg: "#dfd0ea", accent: "#6b478c", ink: "#301e40", foil: "#ad91c7" },
-        2: { bg: "#c7dbf0", accent: "#2b6196", ink: "#112b45", foil: "#82a8cf" },
+      persianDigits: false,
+      denominations: [200, 100, 50, 20, 10, 5, 2, 1],
+      notePhotos: {
+        200: { src: "assets/brl-200.jpg", label: "R$ 200", frameClass: "" },
+        100: { src: "assets/brl-100.jpg", label: "R$ 100", frameClass: "" }
       },
+      pickNote(amount, index, isStack) {
+        if (amount < 200) return this.notePhotos[100];
+        if (isStack) {
+          return index % 4 === 3 ? this.notePhotos[100] : this.notePhotos[200];
+        }
+        if (amount < 10000) {
+          return index % 2 === 0 ? this.notePhotos[200] : this.notePhotos[100];
+        }
+        return index % 4 === 3 ? this.notePhotos[100] : this.notePhotos[200];
+      }
     },
-    {
-      id: "CHF",
-      name: "Switzerland",
+    CHF: {
       code: "CHF",
-      symbol: "CHF",
-      symbolPos: "prefix",
+      country: "Switzerland",
+      symbol: "CHF ",
+      symbolPosition: "prefix",
       locale: "de-CH",
-      unitLabel: "note",
-      denominations: [1000, 200, 100, 50, 20, 10],
-      palette: {
-        1000: { bg: "#dfd0eb", accent: "#6e4494", ink: "#311c45", foil: "#ad8ec9" },
-        200: { bg: "#ebd7bc", accent: "#94632c", ink: "#422b11", foil: "#c7a073" },
-        100: { bg: "#c4def2", accent: "#236599", ink: "#0d2d47", foil: "#7caad1" },
-        50: { bg: "#c7e6cb", accent: "#2a7d3a", ink: "#103818", foil: "#82c28e" },
-        20: { bg: "#efc7c5", accent: "#ab3835", ink: "#4d1615", foil: "#d18785" },
-        10: { bg: "#f2e3a2", accent: "#9c7b16", ink: "#473707", foil: "#cfb65b" },
-      },
-    },
-  ];
+      persianDigits: false,
+      denominations: [1000, 200, 100, 50, 20, 10, 5, 2, 1],
+      singlePhoto: { src: "assets/chf-1000.jpg", label: "CHF 1,000", frameClass: "bill-img--chf" }
+    }
+  };
+
+  // DOM Elements
+  const countrySelect = document.getElementById("country-select");
+  const amountInput = document.getElementById("amount-input");
+  const currencyPrefix = document.getElementById("currency-prefix");
+  const currencySuffix = document.getElementById("currency-suffix");
+  const clearBtn = document.getElementById("clear-btn");
+  const presetChips = Array.from(document.querySelectorAll(".preset-chip"));
+  const breakdownLine = document.getElementById("breakdown-line");
+  const pileStage = document.getElementById("pile-stage");
+  const pileLayer = document.getElementById("pile-layer");
+  const pileEmpty = document.getElementById("pile-empty");
+  const pileScaleNote = document.getElementById("pile-scale-note");
+  const sendBtn = document.getElementById("send-btn");
+  const sendBtnLabel = document.getElementById("send-btn-label");
+
+  const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   const state = {
-    country: COUNTRIES[0],
-    amount: DEFAULT_AMOUNT,
-    sendStatus: "idle", // "idle" | "sending" | "sent"
-    timers: [],
+    currencyCode: "USD",
+    amount: 100,
+    isSending: false,
+    sendTimers: [],
+    renderedItems: new Map() // key -> HTMLElement
   };
 
-  const els = {
-    countrySelect: document.getElementById("country-select"),
-    pileStage: document.getElementById("pile-stage"),
-    billDefs: document.getElementById("bill-defs"),
-    pileCanvas: document.getElementById("pile-canvas"),
-    symbolPrefix: document.getElementById("currency-symbol-prefix"),
-    symbolSuffix: document.getElementById("currency-symbol-suffix"),
-    amountInput: document.getElementById("amount-input"),
-    clearBtn: document.getElementById("clear-btn"),
-    presetChips: Array.from(document.querySelectorAll(".preset-chip")),
-    breakdownLine: document.getElementById("breakdown-line"),
-    sendBtn: document.getElementById("send-btn"),
-    sendBtnIcon: document.getElementById("send-btn-icon"),
-    sendBtnText: document.getElementById("send-btn-text"),
-  };
-
-  const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
-
-  function seededRandom(seed) {
-    const x = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
-    return x - Math.floor(x);
+  // Deterministic PRNG for stable organic placement
+  function hashSeed(n) {
+    let x = (n + 0x9e3779b9) >>> 0;
+    x = Math.imul(x ^ (x >>> 16), 0x85ebca6b) >>> 0;
+    x = Math.imul(x ^ (x >>> 13), 0xc2b2ae35) >>> 0;
+    return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
   }
 
   function normalizeDigits(str) {
-    return str
-      .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
-      .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
-      .replace(/[^0-9]/g, "");
-  }
-
-  function formatNumber(num, locale) {
-    return new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(num);
-  }
-
-  function formatCompactDenom(denom, locale) {
-    return formatNumber(denom, locale);
-  }
-
-  function formatMoneyText(num, country) {
-    const formatted = formatNumber(num, country.locale);
-    if (country.symbolPos === "suffix") {
-      return `${formatted} ${country.symbol}`;
+    let out = "";
+    for (let i = 0; i < str.length; i += 1) {
+      const code = str.charCodeAt(i);
+      if (code >= 48 && code <= 57) {
+        out += str[i];
+      } else if (code >= 0x06f0 && code <= 0x06f9) {
+        out += String(code - 0x06f0);
+      } else if (code >= 0x0660 && code <= 0x0669) {
+        out += String(code - 0x0660);
+      }
     }
-    const needsSpace = /^[A-Za-z]+$/.test(country.symbol);
-    return needsSpace ? `${country.symbol} ${formatted}` : `${country.symbol}${formatted}`;
+    return out;
   }
 
-  function computeGreedyBreakdown(amount, denominations) {
-    const items = [];
-    let remaining = amount;
-    let totalNotes = 0;
+  function formatNumber(num, currency) {
+    try {
+      return new Intl.NumberFormat(currency.locale, {
+        maximumFractionDigits: 0
+      }).format(num);
+    } catch (_) {
+      return num.toLocaleString("en-US");
+    }
+  }
 
-    for (const denom of denominations) {
+  function formatCurrencyAmount(num, currency) {
+    const formatted = formatNumber(num, currency);
+    if (currency.symbolPosition === "suffix") {
+      return `${formatted} ${currency.symbol}`;
+    }
+    return `${currency.symbol}${formatted}`;
+  }
+
+  function formatDenom(denom, currency) {
+    const formatted = formatNumber(denom, currency);
+    if (currency.symbolPosition === "suffix") {
+      return `${formatted} ${currency.symbol}`;
+    }
+    return `${currency.symbol}${formatted}`;
+  }
+
+  function computeGreedyBreakdown(amount, currency) {
+    if (amount <= 0) return { parts: [], totalCount: 0 };
+    let remaining = amount;
+    const parts = [];
+    let totalCount = 0;
+
+    for (const denom of currency.denominations) {
       if (remaining >= denom) {
         const count = Math.floor(remaining / denom);
         remaining -= count * denom;
-        totalNotes += count;
-        items.push({ denom, count });
+        parts.push({ denom, count });
+        totalCount += count;
       }
+      if (remaining === 0) break;
     }
 
-    return { items, totalNotes, remainder: remaining };
+    return { parts, totalCount };
   }
 
-  function populateCountryPicker() {
-    els.countrySelect.innerHTML = "";
-    for (const country of COUNTRIES) {
-      const opt = document.createElement("option");
-      opt.value = country.id;
-      opt.textContent = `${country.name} (${country.code} - ${country.symbol})`;
-      els.countrySelect.appendChild(opt);
-    }
-    els.countrySelect.value = state.country.id;
-  }
-
-  function buildBillDefinitions(country) {
-    const svgNS = "http://www.w3.org/2000/svg";
-    els.billDefs.innerHTML = "";
-
-    for (const denom of country.denominations) {
-      const colors = country.palette[denom] || {
-        bg: "#d5ded6",
-        accent: "#3f5d47",
-        ink: "#1c2b20",
-        foil: "#91ad98",
-      };
-
-      const symbol = document.createElementNS(svgNS, "symbol");
-      symbol.setAttribute("id", `bill-${country.id}-${denom}`);
-      symbol.setAttribute("viewBox", "0 0 112 54");
-
-      const label = formatCompactDenom(denom, country.locale);
-      const fontSize = label.length >= 6 ? 7.5 : label.length >= 4 ? 9 : 10.5;
-      const centerSize = label.length >= 6 ? 9 : label.length >= 4 ? 10.5 : 12;
-
-      symbol.innerHTML = `
-        <rect x="0" y="0" width="112" height="54" rx="5" fill="${colors.bg}" />
-        <rect x="3.5" y="3.5" width="105" height="47" rx="3" fill="none" stroke="${colors.accent}" stroke-width="1.1" stroke-opacity="0.72" />
-        <rect x="6" y="6" width="100" height="42" rx="2" fill="none" stroke="${colors.accent}" stroke-width="0.5" stroke-dasharray="2 2" stroke-opacity="0.45" />
-        <rect x="81" y="4" width="6.5" height="46" fill="${colors.foil}" fill-opacity="0.52" />
-        <circle cx="56" cy="27" r="14.5" fill="none" stroke="${colors.accent}" stroke-width="1" stroke-opacity="0.48" />
-        <circle cx="56" cy="27" r="10.5" fill="${colors.bg}" stroke="${colors.accent}" stroke-width="0.7" stroke-opacity="0.4" />
-        <polygon points="56,14 60,23 69,27 60,31 56,40 52,31 43,27 52,23" fill="${colors.accent}" fill-opacity="0.16" />
-        <text x="9.5" y="15.5" font-family="system-ui, -apple-system, sans-serif" font-size="${fontSize}" font-weight="800" fill="${colors.ink}">${label}</text>
-        <text x="102.5" y="45.5" text-anchor="end" font-family="system-ui, -apple-system, sans-serif" font-size="${fontSize}" font-weight="800" fill="${colors.ink}">${label}</text>
-        <text x="56" y="30.5" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="${centerSize}" font-weight="800" fill="${colors.accent}" fill-opacity="0.9">${label}</text>
-      `;
-
-      els.billDefs.appendChild(symbol);
-    }
-  }
-
-  function pickBillDenomsForVisual(country, breakdown, countNeeded) {
-    const chosen = [];
-    for (const item of breakdown.items) {
-      const cap = Math.min(item.count, 16);
-      for (let i = 0; i < cap; i++) {
-        chosen.push(item.denom);
-        if (chosen.length >= countNeeded) return chosen;
-      }
-    }
-
-    const activeDenoms = breakdown.items.length
-      ? breakdown.items.map((item) => item.denom)
-      : [country.denominations[country.denominations.length - 1]];
-
-    const fallbackPool = Array.from(new Set([...activeDenoms, ...country.denominations.slice(0, 4)]));
-    let idx = 0;
-    while (chosen.length < countNeeded) {
-      chosen.push(fallbackPool[idx % fallbackPool.length]);
-      idx += 1;
-    }
-    return chosen;
-  }
-
-  function applyFlyProps(el, seed, index) {
-    const flyX = 340 + seededRandom(seed + 11) * 150;
-    const flyY = (seededRandom(seed + 23) - 0.5) * 70;
-    const flyR = (seededRandom(seed + 37) - 0.25) * 32;
-    const flyDelay = Math.min(260, Math.round(index * 1.5));
-    el.style.setProperty("--fly-x", `${flyX.toFixed(0)}px`);
-    el.style.setProperty("--fly-y", `${flyY.toFixed(0)}px`);
-    el.style.setProperty("--fly-r", `${flyR.toFixed(0)}deg`);
-    el.style.setProperty("--fly-delay", `${flyDelay}ms`);
-  }
-
-  function createBillSvg(countryId, denom) {
-    const svgNS = "http://www.w3.org/2000/svg";
-    const svg = document.createElementNS(svgNS, "svg");
-    svg.setAttribute("class", "bill-svg");
-    svg.setAttribute("aria-hidden", "true");
-
-    const use = document.createElementNS(svgNS, "use");
-    use.setAttribute("href", `#bill-${countryId}-${denom}`);
-    svg.appendChild(use);
-    return svg;
-  }
-
-  function createBillElement(countryId, denom, options = {}) {
-    const div = document.createElement("div");
-    div.className = "bill";
-    if (options.isFlutter) div.classList.add("is-flutter");
-    if (options.zIndex !== undefined) div.style.zIndex = String(options.zIndex);
-
-    div.style.setProperty("--bx", `${options.x.toFixed(1)}px`);
-    div.style.setProperty("--by", `${options.y.toFixed(1)}px`);
-    div.style.setProperty("--br", `${options.rot.toFixed(1)}deg`);
-    div.style.setProperty("--bs", `${(options.scale ?? 1).toFixed(3)}`);
-
-    if (options.isFlutter) {
-      div.style.setProperty("--fx", `${options.fx.toFixed(1)}px`);
-      div.style.setProperty("--fy", `${options.fy.toFixed(1)}px`);
-      div.style.setProperty("--fr", `${options.fr.toFixed(1)}deg`);
-      div.style.setProperty("--fd", `${options.fd.toFixed(2)}s`);
-      div.style.setProperty("--fdelay", `${options.fdelay.toFixed(2)}s`);
-    }
-
-    applyFlyProps(div, options.seed, options.index);
-    div.appendChild(createBillSvg(countryId, denom));
-    return div;
-  }
-
-  function createBandedStackElement(countryId, denom, bandLabel, options = {}) {
-    const stack = document.createElement("div");
-    stack.className = "cash-stack";
-    stack.style.zIndex = String(options.zIndex ?? 10);
-
-    const layers = Math.max(3, options.layers || 7);
-    const sliceStep = options.sliceStep ?? 3.4;
-    const stackRise = (layers - 1) * sliceStep;
-
-    stack.style.setProperty("--bx", `${options.x.toFixed(1)}px`);
-    stack.style.setProperty("--by", `${options.y.toFixed(1)}px`);
-    stack.style.setProperty("--br", `${options.rot.toFixed(1)}deg`);
-    stack.style.setProperty("--bs", `${(options.scale ?? 1).toFixed(3)}`);
-    stack.style.setProperty("--stack-rise", `${stackRise.toFixed(1)}px`);
-
-    applyFlyProps(stack, options.seed, options.index);
-
-    for (let layer = 0; layer < layers; layer++) {
-      const isTop = layer === layers - 1;
-      const slice = document.createElement("div");
-      slice.className = isTop ? "bill-slice is-stack-top" : "bill-slice";
-      const jitterX = (seededRandom(options.seed + layer * 7) - 0.5) * 0.9;
-      slice.style.setProperty("--slx", `${jitterX.toFixed(2)}px`);
-      slice.style.setProperty("--sly", `${(-layer * sliceStep).toFixed(2)}px`);
-      slice.appendChild(createBillSvg(countryId, denom));
-      stack.appendChild(slice);
-    }
-
-    const strap = document.createElement("div");
-    strap.className = "stack-strap";
-    const strapLabel = document.createElement("span");
-    strapLabel.className = "stack-strap-label";
-    strapLabel.textContent = bandLabel;
-    strap.appendChild(strapLabel);
-    stack.appendChild(strap);
-
-    return stack;
-  }
-
-  function buildWallLayout(amount, isNarrow) {
-    // 100K -> ~4 stacks; 1M -> 7 stacks spilling above card top; 10M -> 12 massive taller stacks filling wider wall
-    if (amount < 150000) {
-      return {
-        stacks: [
-          { x: isNarrow ? -58 : -70, y: 4, rot: -5, layers: 9, scale: 0.96, z: 4 },
-          { x: isNarrow ? 58 : 70, y: 8, rot: 4, layers: 9, scale: 0.96, z: 5 },
-          { x: isNarrow ? -18 : -22, y: -14, rot: -2, layers: 10, scale: 0.95, z: 2 },
-          { x: isNarrow ? 26 : 30, y: -10, rot: 3, layers: 10, scale: 0.95, z: 3 },
-        ],
-        looseCount: 16,
-        flutterCount: 3,
-        flutterCeiling: isNarrow ? -76 : -88,
-        looseSpreadX: isNarrow ? 150 : 190,
-      };
-    }
-
-    if (amount < 4500000) {
-      // 1,000,000 tier: Row/wall of 7 banded stacks rising taller than the heap, spilling above card top
-      const xStepBack = isNarrow ? 64 : 74;
-      const xStepFront = isNarrow ? 68 : 78;
-      return {
-        stacks: [
-          // Back tall row (peaks above card top: y=-62 with 11 layers -> top reaches ~-123px)
-          { x: -1.5 * xStepBack, y: -54, rot: -4, layers: 11, scale: 0.94, z: 2 },
-          { x: -0.5 * xStepBack, y: -62, rot: -1.5, layers: 12, scale: 0.95, z: 3 },
-          { x: 0.5 * xStepBack, y: -60, rot: 2, layers: 12, scale: 0.95, z: 3 },
-          { x: 1.5 * xStepBack, y: -50, rot: 4.5, layers: 11, scale: 0.94, z: 2 },
-          // Mid-front row of stacks
-          { x: -xStepFront, y: 4, rot: -6, layers: 9, scale: 0.96, z: 6 },
-          { x: 0, y: 10, rot: 1.5, layers: 9, scale: 0.97, z: 7 },
-          { x: xStepFront, y: 6, rot: 5, layers: 9, scale: 0.96, z: 6 },
-        ],
-        looseCount: 22,
-        flutterCount: 6,
-        flutterCeiling: isNarrow ? -105 : -125,
-        looseSpreadX: isNarrow ? 175 : 225,
-      };
-    }
-
-    // 10,000,000+ tier: Noticeably bigger, wider, and taller wall of 12 massive stacks + overflowing flutter bills
-    const wBack = isNarrow ? 60 : 72;
-    const wMid = isNarrow ? 62 : 75;
-    const wFront = isNarrow ? 64 : 76;
-
-    return {
-      stacks: [
-        // Back wall row (4 towering 15-layer bundles, spilling well above the card top)
-        { x: -1.65 * wBack, y: -72, rot: -5.5, layers: 14, scale: 0.94, z: 2 },
-        { x: -0.55 * wBack, y: -82, rot: -1.5, layers: 16, scale: 0.95, z: 3 },
-        { x: 0.55 * wBack, y: -80, rot: 2, layers: 16, scale: 0.95, z: 3 },
-        { x: 1.65 * wBack, y: -70, rot: 5, layers: 14, scale: 0.94, z: 2 },
-        // Middle wall row (4 thick 12-layer bundles)
-        { x: -1.45 * wMid, y: -22, rot: -6, layers: 12, scale: 0.96, z: 6 },
-        { x: -0.48 * wMid, y: -28, rot: -2, layers: 13, scale: 0.96, z: 7 },
-        { x: 0.48 * wMid, y: -26, rot: 2.5, layers: 13, scale: 0.96, z: 7 },
-        { x: 1.45 * wMid, y: -20, rot: 6, layers: 12, scale: 0.96, z: 6 },
-        // Front wall row (4 bundles anchored behind the foreground scattered heap)
-        { x: -1.3 * wFront, y: 26, rot: -7, layers: 9, scale: 0.98, z: 10 },
-        { x: -0.42 * wFront, y: 30, rot: -1, layers: 10, scale: 0.98, z: 11 },
-        { x: 0.42 * wFront, y: 32, rot: 2.5, layers: 10, scale: 0.98, z: 11 },
-        { x: 1.3 * wFront, y: 26, rot: 6.5, layers: 9, scale: 0.98, z: 10 },
-      ],
-      looseCount: 24,
-      flutterCount: 15,
-      flutterCeiling: isNarrow ? -128 : -154,
-      looseSpreadX: isNarrow ? 190 : 250,
-    };
-  }
-
-  function renderPile() {
-    const { country, amount } = state;
-    const canvas = els.pileCanvas;
-    canvas.innerHTML = "";
-
+  function updateBreakdown(amount, currency) {
     if (amount <= 0) {
-      const hint = document.createElement("div");
-      hint.className = "pile-empty-hint";
-      hint.textContent = country.code;
-      canvas.appendChild(hint);
+      breakdownLine.textContent = "Enter or choose an amount to inspect the cash breakdown.";
       return;
     }
 
-    const breakdown = computeGreedyBreakdown(amount, country.denominations);
-    const isNarrow = window.innerWidth <= 640;
-    const spreadX = isNarrow ? 0.78 : 1;
-    const spreadY = isNarrow ? 0.82 : 1;
-    let renderedCount = 0;
+    const { parts, totalCount } = computeGreedyBreakdown(amount, currency);
+    const maxShown = 6;
+    const shownParts = parts.slice(0, maxShown).map((p) => {
+      const countTxt = formatNumber(p.count, currency);
+      const denomTxt = formatDenom(p.denom, currency);
+      return `${countTxt} × ${denomTxt}`;
+    });
 
-    // Stage 1: Amount === 1 (or single tiny bill < 5) -> One bill
-    if (amount === 1 || (amount < 5 && breakdown.totalNotes <= 1)) {
-      const denom = breakdown.items[0]
-        ? breakdown.items[0].denom
-        : country.denominations[country.denominations.length - 1];
-      canvas.appendChild(
-        createBillElement(country.id, denom, {
-          x: 0,
-          y: 2,
-          rot: -5,
-          scale: 1.06,
-          zIndex: 10,
-          seed: 1,
-          index: 0,
-        })
-      );
-      return;
+    if (parts.length > maxShown) {
+      shownParts.push("...");
     }
 
-    // Stage 2: 2 .. 999 -> A few bills / light scattered heap (100 = ~9 bills)
-    if (amount < 1000) {
-      const logVal = Math.log10(amount);
-      const count = Math.min(16, Math.max(3, Math.round(2 + logVal * 3.6)));
-      const denoms = pickBillDenomsForVisual(country, breakdown, count);
+    const totalTxt = formatNumber(totalCount, currency);
+    const unitWord = totalCount === 1 ? "note" : "notes";
+    breakdownLine.innerHTML = "";
 
-      for (let i = 0; i < count && renderedCount < MAX_RENDERED_BILLS; i++) {
-        const r1 = seededRandom(i * 5 + 1);
-        const r2 = seededRandom(i * 5 + 2);
-        const r3 = seededRandom(i * 5 + 3);
-        const radius = 16 + logVal * 15;
-        const x = (r1 - 0.5) * radius * 1.4 * spreadX;
-        const y = (r2 - 0.5) * radius * 0.85 * spreadY - i * 0.5;
-        const rot = (r3 - 0.5) * 32;
+    const textNode = document.createTextNode(`${shownParts.join(" + ")} `);
+    const countSpan = document.createElement("span");
+    countSpan.className = "breakdown-count";
+    countSpan.textContent = `(~${totalTxt} ${unitWord})`;
 
-        canvas.appendChild(
-          createBillElement(country.id, denoms[i], {
-            x,
-            y,
-            rot,
-            scale: 0.96 + (i / count) * 0.08,
-            zIndex: 10 + i,
-            seed: i + 20,
-            index: renderedCount++,
-          })
-        );
-      }
-      return;
-    }
-
-    // Stage 3: 1,000 .. 99,999 -> Scattered heap + 1 or 2 prominent neat banded stacks
-    if (amount < 100000) {
-      const isTenKPlus = amount >= 5000;
-      const stackSpecs = isTenKPlus
-        ? [
-            { x: isNarrow ? -50 : -62, y: -14, rot: -6, layers: 8, scale: 0.98, z: 4 },
-            { x: isNarrow ? 50 : 62, y: -8, rot: 4.5, layers: 8, scale: 0.98, z: 5 },
-          ]
-        : [{ x: isNarrow ? -34 : -42, y: -12, rot: -4, layers: 7, scale: 0.98, z: 4 }];
-
-      const looseCount = isTenKPlus ? 16 : 11;
-      const denomsPool = pickBillDenomsForVisual(country, breakdown, stackSpecs.length + looseCount);
-
-      for (let s = 0; s < stackSpecs.length; s++) {
-        const spec = stackSpecs[s];
-        if (renderedCount + spec.layers >= MAX_RENDERED_BILLS) break;
-        const denom = denomsPool[s % denomsPool.length];
-        const bandLabel = formatCompactDenom(denom, country.locale);
-
-        canvas.appendChild(
-          createBandedStackElement(country.id, denom, bandLabel, {
-            x: spec.x,
-            y: spec.y,
-            rot: spec.rot,
-            layers: spec.layers,
-            scale: spec.scale,
-            zIndex: spec.z,
-            seed: 40 + s * 13,
-            index: renderedCount,
-          })
-        );
-        renderedCount += spec.layers + 1;
-      }
-
-      // Scattered heap tucked slightly lower / in front so both stacks remain clearly visible
-      for (let i = 0; i < looseCount && renderedCount < MAX_RENDERED_BILLS; i++) {
-        const r1 = seededRandom(i * 11 + 81);
-        const r2 = seededRandom(i * 11 + 82);
-        const r3 = seededRandom(i * 11 + 83);
-        const x = (r1 - 0.5) * (isNarrow ? 136 : 176);
-        const y = 18 + (r2 - 0.5) * (isNarrow ? 54 : 66);
-        const rot = (r3 - 0.5) * 42;
-        const denom = denomsPool[(stackSpecs.length + i) % denomsPool.length];
-
-        canvas.appendChild(
-          createBillElement(country.id, denom, {
-            x,
-            y,
-            rot,
-            scale: 0.94,
-            zIndex: 14 + i,
-            seed: 200 + i,
-            index: renderedCount++,
-          })
-        );
-      }
-      return;
-    }
-
-    // Stage 4: 100,000 -> 1,000,000 -> 10,000,000+ Wall of stacks + fluttering overflowing bills
-    const layout = buildWallLayout(amount, isNarrow);
-    const denomsPool = pickBillDenomsForVisual(
-      country,
-      breakdown,
-      layout.stacks.length + layout.looseCount + layout.flutterCount
-    );
-
-    for (let s = 0; s < layout.stacks.length; s++) {
-      const spec = layout.stacks[s];
-      const maxRemaining = MAX_RENDERED_BILLS - renderedCount - layout.flutterCount - 8;
-      if (maxRemaining <= 4) break;
-      const layers = Math.min(spec.layers, maxRemaining - 1);
-      const denom = denomsPool[s % denomsPool.length];
-      const bandLabel = formatCompactDenom(denom, country.locale);
-
-      canvas.appendChild(
-        createBandedStackElement(country.id, denom, bandLabel, {
-          x: spec.x,
-          y: spec.y,
-          rot: spec.rot,
-          layers,
-          scale: spec.scale,
-          zIndex: spec.z,
-          seed: 100 + s * 17,
-          index: renderedCount,
-        })
-      );
-      renderedCount += layers + 1;
-    }
-
-    // Foreground scattered heap around the base of the wall
-    for (let i = 0; i < layout.looseCount && renderedCount < MAX_RENDERED_BILLS - layout.flutterCount; i++) {
-      const r1 = seededRandom(i * 13 + 301);
-      const r2 = seededRandom(i * 13 + 302);
-      const r3 = seededRandom(i * 13 + 303);
-
-      const x = (r1 - 0.5) * layout.looseSpreadX;
-      const y = 34 + (r2 - 0.5) * (isNarrow ? 54 : 68);
-      const rot = (r3 - 0.5) * 46;
-      const denom = denomsPool[(layout.stacks.length + i) % denomsPool.length];
-
-      canvas.appendChild(
-        createBillElement(country.id, denom, {
-          x,
-          y,
-          rot,
-          scale: 0.9,
-          zIndex: 20 + i,
-          seed: 400 + i,
-          index: renderedCount++,
-        })
-      );
-    }
-
-    // Fluttering / tilted bills overflowing the top and edges of the card
-    for (let f = 0; f < layout.flutterCount && renderedCount < MAX_RENDERED_BILLS; f++) {
-      const r1 = seededRandom(f * 19 + 701);
-      const r2 = seededRandom(f * 19 + 702);
-      const r3 = seededRandom(f * 19 + 703);
-
-      const xSpan = isNarrow ? 215 : 275;
-      const x = (r1 - 0.5) * xSpan;
-      const y = layout.flutterCeiling + r2 * 48;
-      const rot = (r3 - 0.5) * 62;
-      const denom = denomsPool[(layout.stacks.length + layout.looseCount + f) % denomsPool.length];
-
-      canvas.appendChild(
-        createBillElement(country.id, denom, {
-          x,
-          y,
-          rot,
-          scale: 0.84 + r1 * 0.12,
-          zIndex: 55 + f,
-          isFlutter: true,
-          fx: (r2 - 0.5) * 14,
-          fy: 7 + r3 * 9,
-          fr: (r1 - 0.5) * 18,
-          fd: 2.5 + r2 * 1.7,
-          fdelay: -(r3 * 2.4),
-          seed: 800 + f,
-          index: renderedCount++,
-        })
-      );
-    }
+    breakdownLine.appendChild(textNode);
+    breakdownLine.appendChild(countSpan);
   }
 
-  function renderCurrencySymbols() {
-    const { country } = state;
-    if (country.symbolPos === "suffix") {
-      els.symbolPrefix.classList.add("is-hidden");
-      els.symbolSuffix.classList.remove("is-hidden");
-      els.symbolSuffix.textContent = country.symbol;
+  function updateCurrencyDisplay(currency) {
+    if (currency.symbolPosition === "suffix") {
+      currencyPrefix.hidden = true;
+      currencySuffix.hidden = false;
+      currencySuffix.textContent = currency.symbol;
+      amountInput.dir = "ltr";
     } else {
-      els.symbolSuffix.classList.add("is-hidden");
-      els.symbolPrefix.classList.remove("is-hidden");
-      els.symbolPrefix.textContent = country.symbol;
+      currencyPrefix.hidden = false;
+      currencyPrefix.textContent = currency.symbol.trimEnd();
+      currencySuffix.hidden = true;
+      amountInput.dir = "ltr";
     }
   }
 
-  function renderInputValue(preserveCaretDigitIndex = null) {
-    const formatted = state.amount > 0 ? formatNumber(state.amount, state.country.locale) : "";
-    els.amountInput.value = formatted;
+  function updateInputSizeClass(formatted) {
+    amountInput.classList.remove("is-long", "is-very-long");
+    if (formatted.length >= 11) {
+      amountInput.classList.add("is-very-long");
+    } else if (formatted.length >= 8) {
+      amountInput.classList.add("is-long");
+    }
+  }
 
-    const digitLen = state.amount > 0 ? String(state.amount).length : 0;
-    els.amountInput.classList.toggle("is-medium", digitLen >= 7 && digitLen < 9);
-    els.amountInput.classList.toggle("is-long", digitLen >= 9);
+  function syncControls(amount, currency) {
+    clearBtn.disabled = amount <= 0 || state.isSending;
+    sendBtn.disabled = amount <= 0 || state.isSending;
 
-    if (preserveCaretDigitIndex !== null && document.activeElement === els.amountInput) {
-      let seenDigits = 0;
-      let targetPos = formatted.length;
-      if (preserveCaretDigitIndex === 0) {
-        targetPos = 0;
+    if (!state.isSending) {
+      sendBtnLabel.textContent =
+        amount > 0 ? `Send ${formatCurrencyAmount(amount, currency)}` : "Send";
+    }
+
+    for (const chip of presetChips) {
+      const presetVal = Number(chip.dataset.preset);
+      const active = amount === presetVal;
+      chip.classList.toggle("is-active", active);
+      chip.setAttribute("aria-pressed", active ? "true" : "false");
+    }
+  }
+
+  function getNoteForElement(currency, amount, index, isStack) {
+    if (typeof currency.pickNote === "function") {
+      return currency.pickNote(amount, index, isStack);
+    }
+    return currency.singlePhoto;
+  }
+
+  // Compute pile composition + physical layout descriptors (capped ~216)
+  function buildPilePlan(amount, currency) {
+    if (amount <= 0) {
+      return { items: [], tierLabel: "" };
+    }
+
+    const stageWidth = pileStage.clientWidth || 340;
+    const isNarrow = stageWidth < 360;
+    const spreadX = Math.max(84, stageWidth * 0.34);
+    const billWidth = isNarrow ? 94 : 112;
+    const stackWidth = isNarrow ? 98 : 118;
+
+    let looseCount = 0;
+    let stackCount = 0;
+    let tierLabel = "";
+
+    if (amount === 1) {
+      looseCount = 1;
+      stackCount = 0;
+      tierLabel = "Single bill";
+    } else if (amount < 50) {
+      looseCount = Math.min(5, Math.max(2, Math.round(Math.log10(amount) * 3)));
+      stackCount = 0;
+      tierLabel = `${looseCount} loose bills`;
+    } else if (amount < 1000) {
+      looseCount = Math.min(13, Math.max(5, Math.round(4 + Math.log10(amount) * 3)));
+      stackCount = 0;
+      tierLabel = `${looseCount} fanned bills`;
+    } else if (amount < 100000) {
+      const log = Math.log10(amount); // 3 .. 5
+      stackCount = Math.round(1 + (log - 3) * 3.5); // 1 .. 8
+      looseCount = Math.round(12 + (log - 3) * 14); // 12 .. 40
+      tierLabel = `Scattered heap + ${stackCount} banded ${stackCount === 1 ? "stack" : "stacks"}`;
+    } else if (amount < 5000000) {
+      const log = Math.log10(amount); // 5 .. 6.7
+      stackCount = Math.round(14 + (log - 5) * 28); // 14 .. 62
+      looseCount = Math.round(32 + (log - 5) * 24); // 32 .. 73
+      tierLabel =
+        amount >= 1000000
+          ? `Wall of ${stackCount} banded stacks + ${looseCount} cascading bills`
+          : `Tall pile of ${stackCount} banded stacks + ${looseCount} loose bills`;
+    } else {
+      const log = Math.min(11, Math.log10(amount)); // 6.7 .. 11
+      stackCount = Math.min(92, Math.round(68 + (log - 6.7) * 8));
+      looseCount = Math.min(MAX_RENDERED_ELEMENTS - stackCount, Math.round(92 + (log - 6.7) * 10));
+      tierLabel = `Dense wall of ${stackCount} banded stacks + ${looseCount} overflowing bills`;
+    }
+
+    // Hard safety cap
+    if (stackCount + looseCount > MAX_RENDERED_ELEMENTS) {
+      looseCount = Math.max(0, MAX_RENDERED_ELEMENTS - stackCount);
+    }
+
+    const items = [];
+
+    // 1. Banded stacks (arranged as rising staggered wall/pyramid from back-top to front-bottom)
+    if (stackCount > 0) {
+      const cols =
+        stackCount <= 4
+          ? stackCount
+          : stackCount <= 16
+          ? isNarrow
+            ? 3
+            : 4
+          : isNarrow
+          ? 4
+          : 5;
+
+      const totalRows = Math.ceil(stackCount / cols);
+      const colSpan = Math.min(spreadX * 1.48, cols * (isNarrow ? 54 : 66));
+
+      for (let i = 0; i < stackCount; i += 1) {
+        const s1 = hashSeed(i * 17 + 11);
+        const s2 = hashSeed(i * 31 + 29);
+        const s3 = hashSeed(i * 47 + 53);
+
+        // Layer stacks from bottom row up, and draw back-to-front via zIndex
+        const row = Math.floor(i / cols);
+        const colInRow = i % cols;
+        const rowCols = row === totalRows - 1 ? stackCount - row * cols : cols;
+        const normX = rowCols === 1 ? 0 : colInRow / (rowCols - 1) - 0.5;
+        const brickOffset = (row % 2 === 1 ? 1 : -1) * (isNarrow ? 10 : 14);
+
+        const baseX = normX * colSpan + brickOffset + (s1 - 0.5) * 18;
+        // Rise higher as row increases; at 1M & 10M spill well above the card!
+        const rowLift = isNarrow ? 15.5 : 18;
+        const baseBottomY = 66 - row * rowLift + (s2 - 0.5) * 8;
+        const rot = (s3 - 0.5) * (stackCount > 30 ? 9 : 13);
+        const stackHeight = 14 + Math.round(s1 * 6);
+
+        const note = getNoteForElement(currency, amount, i, true);
+        items.push({
+          key: `stack-${i}`,
+          type: "stack",
+          note,
+          width: stackWidth,
+          stackHeight,
+          tx: Math.round(baseX),
+          ty: Math.round(baseBottomY),
+          rot: Number(rot.toFixed(1)),
+          scale: 1,
+          zIndex: 20 + i,
+          seed: i * 19 + 7
+        });
+      }
+    }
+
+    // 2. Loose bills (single, fanned, scattered heap, or fluttering overflow)
+    for (let j = 0; j < looseCount; j += 1) {
+      const s1 = hashSeed(j * 23 + 101);
+      const s2 = hashSeed(j * 41 + 211);
+      const s3 = hashSeed(j * 59 + 307);
+      const s4 = hashSeed(j * 71 + 409);
+
+      let tx = 0;
+      let ty = 0;
+      let rot = 0;
+      let scale = 1;
+      let zIndex = 200 + j;
+
+      if (looseCount === 1 && stackCount === 0) {
+        tx = 0;
+        ty = 6;
+        rot = -4;
+        scale = 1.08;
+      } else if (stackCount === 0) {
+        // Fan / neat cluster
+        const progress = looseCount === 1 ? 0.5 : j / (looseCount - 1) - 0.5;
+        tx = progress * Math.min(130, looseCount * 15) + (s1 - 0.5) * 18;
+        ty = Math.abs(progress) * 16 - 4 + (s2 - 0.5) * 26;
+        rot = progress * 34 + (s3 - 0.5) * 16;
+      } else if (amount < 5000000) {
+        // Scattered heap around and cascading down front of stacks
+        const angle = s1 * Math.PI * 2;
+        const radiusX = (0.2 + s2 * 0.85) * spreadX;
+        tx = Math.cos(angle) * radiusX;
+        const spillUp = amount >= 1000000 ? -135 : -55;
+        ty = spillUp + s3 * (195 - spillUp * 0.25);
+        rot = (s4 - 0.5) * 66;
+        zIndex = s2 > 0.35 ? 240 + j : 10 + j;
       } else {
-        for (let i = 0; i < formatted.length; i++) {
-          if (normalizeDigits(formatted[i]) !== "") {
-            seenDigits += 1;
-            if (seenDigits >= preserveCaretDigitIndex) {
-              targetPos = i + 1;
-              break;
-            }
-          }
+        // 10M: fluttering bills overflowing top, sides, and cascading front
+        const lane = j % 4;
+        if (lane === 0) {
+          // Fluttering high above the stack wall
+          tx = (s1 - 0.5) * (spreadX * 2.15);
+          ty = -170 - s2 * 70;
+          rot = (s3 - 0.5) * 86;
+          scale = 0.94 + s4 * 0.14;
+          zIndex = 280 + j;
+        } else if (lane === 1) {
+          // Overflowing left & right edges
+          const side = s1 < 0.5 ? -1 : 1;
+          tx = side * (spreadX * (0.78 + s2 * 0.38));
+          ty = -110 + s3 * 190;
+          rot = (s4 - 0.5) * 78;
+          zIndex = 250 + j;
+        } else {
+          // Cascading base & mid-wall flutter
+          tx = (s1 - 0.5) * (spreadX * 1.9);
+          ty = -60 + s2 * 155;
+          rot = (s3 - 0.5) * 64;
+          zIndex = s4 > 0.3 ? 230 + j : 12 + j;
         }
       }
-      els.amountInput.setSelectionRange(targetPos, targetPos);
+
+      const note = getNoteForElement(currency, amount, j, false);
+      items.push({
+        key: `bill-${j}`,
+        type: "bill",
+        note,
+        width: billWidth,
+        tx: Math.round(tx),
+        ty: Math.round(ty),
+        rot: Number(rot.toFixed(1)),
+        scale: Number(scale.toFixed(2)),
+        zIndex,
+        seed: j * 37 + 503
+      });
     }
+
+    return { items, tierLabel };
   }
 
-  function renderBreakdown() {
-    const { country, amount } = state;
-    if (amount <= 0) {
-      els.breakdownLine.textContent = "Enter an amount or choose a preset to view the note breakdown.";
-      return;
+  function createBillElement(desc) {
+    const el = document.createElement("div");
+    el.dataset.key = desc.key;
+
+    if (desc.type === "stack") {
+      el.className = "bill-stack";
+      el.style.setProperty("--stack-w", `${desc.width}px`);
+      el.style.setProperty("--stack-h", `${desc.stackHeight}px`);
+
+      const body = document.createElement("div");
+      body.className = "stack-body";
+
+      const edgeSide = document.createElement("div");
+      edgeSide.className = "stack-edge-side";
+
+      const edgeBottom = document.createElement("div");
+      edgeBottom.className = "stack-edge-bottom";
+
+      const top = document.createElement("div");
+      top.className = "stack-top";
+
+      const img = document.createElement("img");
+      img.className = `bill-img ${desc.note.frameClass || ""}`.trim();
+      img.src = desc.note.src;
+      img.alt = "";
+      img.decoding = "async";
+      img.draggable = false;
+      top.appendChild(img);
+
+      const strap = document.createElement("div");
+      strap.className = "stack-strap";
+      const strapLabel = document.createElement("span");
+      strapLabel.className = "stack-strap-label";
+      strapLabel.textContent = desc.note.label;
+      strap.appendChild(strapLabel);
+
+      body.appendChild(edgeSide);
+      body.appendChild(edgeBottom);
+      body.appendChild(top);
+      body.appendChild(strap);
+      el.appendChild(body);
+    } else {
+      el.className = "bill";
+      el.style.setProperty("--bill-w", `${desc.width}px`);
+
+      const frame = document.createElement("div");
+      frame.className = "bill-frame";
+
+      const img = document.createElement("img");
+      img.className = `bill-img ${desc.note.frameClass || ""}`.trim();
+      img.src = desc.note.src;
+      img.alt = "";
+      img.decoding = "async";
+      img.draggable = false;
+
+      frame.appendChild(img);
+      el.appendChild(frame);
     }
 
-    const { items, totalNotes, remainder } = computeGreedyBreakdown(amount, country.denominations);
-    const parts = items.map(
-      (item) =>
-        `${formatNumber(item.count, country.locale)} × ${formatMoneyText(item.denom, country)}`
+    return el;
+  }
+
+  function applyPlacementVars(el, desc) {
+    el.style.zIndex = String(desc.zIndex);
+    el.style.setProperty("--tx", `${desc.tx}px`);
+    el.style.setProperty("--ty", `${desc.ty}px`);
+    el.style.setProperty("--rot", `${desc.rot}deg`);
+    el.style.setProperty("--scale", String(desc.scale));
+  }
+
+  function applyEntranceVars(el, desc, orderIndex, totalNew) {
+    const r1 = hashSeed(desc.seed + 13);
+    const r2 = hashSeed(desc.seed + 43);
+    const r3 = hashSeed(desc.seed + 79);
+    const r4 = hashSeed(desc.seed + 97);
+
+    // Enter from above and both sides with paper flutter
+    const sideDir = r1 < 0.5 ? -1 : 1;
+    const fromX = Math.round(sideDir * (90 + r2 * 210));
+    const fromY = Math.round(-230 - r3 * 220);
+    const fromRot = Math.round(sideDir * (28 + r4 * 46));
+
+    const midX = Math.round(-sideDir * (22 + r3 * 55));
+    const midY = Math.round(fromY * 0.36);
+    const midRot = Math.round(-sideDir * (10 + r1 * 24));
+
+    const maxStagger = totalNew <= 1 ? 0 : Math.min(540, totalNew * 18);
+    const progress = totalNew <= 1 ? 0 : orderIndex / (totalNew - 1);
+    const delay = Math.round(progress * maxStagger + r4 * 45);
+    const dur = Math.round(740 + r2 * 220);
+
+    el.style.setProperty("--from-x", `${fromX}px`);
+    el.style.setProperty("--from-y", `${fromY}px`);
+    el.style.setProperty("--from-rot", `${fromRot}deg`);
+    el.style.setProperty("--mid-x", `${midX}px`);
+    el.style.setProperty("--mid-y", `${midY}px`);
+    el.style.setProperty("--mid-rot", `${midRot}deg`);
+    el.style.setProperty("--delay", `${delay}ms`);
+    el.style.setProperty("--dur", `${dur}ms`);
+  }
+
+  function triggerEnterAnimation(el) {
+    el.classList.remove("is-entering", "is-exiting", "is-sending-away");
+    void el.offsetWidth;
+    el.classList.add("is-entering");
+    el.addEventListener(
+      "animationend",
+      () => {
+        el.classList.remove("is-entering");
+      },
+      { once: true }
     );
-
-    if (remainder > 0) {
-      parts.push(`${formatMoneyText(remainder, country)} in coins`);
-    }
-
-    const noteWord = totalNotes === 1 ? "note" : "notes";
-    const summaryCount =
-      totalNotes > 0
-        ? `(${formatNumber(totalNotes, country.locale)} ${noteWord}${remainder > 0 ? " + coins" : ""})`
-        : "(coins only)";
-
-    els.breakdownLine.textContent = `Breakdown: ${parts.join(" · ")} ${summaryCount}`;
   }
 
-  function renderPresetsAndClear() {
-    els.clearBtn.disabled = state.amount <= 0;
-    for (const chip of els.presetChips) {
-      const presetVal = Number(chip.dataset.preset);
-      chip.setAttribute("aria-pressed", String(state.amount === presetVal));
-    }
-  }
+  function renderPile(mode) {
+    // mode: "full-enter" | "delta-wave" | "resize"
+    const currency = CURRENCIES[state.currencyCode];
+    const { items, tierLabel } = buildPilePlan(state.amount, currency);
+    const reducedMotion = motionQuery.matches;
 
-  function renderSendButton() {
-    const { country, amount, sendStatus } = state;
-    els.sendBtn.classList.remove("is-sending", "is-sent");
+    pileEmpty.classList.toggle("is-visible", items.length === 0);
+    pileScaleNote.textContent = tierLabel;
 
-    if (sendStatus === "sending") {
-      els.sendBtn.disabled = true;
-      els.sendBtn.classList.add("is-sending");
-      els.sendBtnIcon.innerHTML = `
-        <svg class="spinner-svg" viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.6" stroke-opacity="0.28" />
-          <path d="M12 3a9 9 0 0 1 9 9" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" />
-        </svg>
-      `;
-      els.sendBtnText.textContent = "Sending";
+    if (mode === "full-enter") {
+      // Clear any previous nodes and animate the whole pile flying in
+      pileLayer.innerHTML = "";
+      state.renderedItems.clear();
+
+      const frag = document.createDocumentFragment();
+      const total = items.length;
+      items.forEach((desc, idx) => {
+        const el = createBillElement(desc);
+        applyPlacementVars(el, desc);
+        if (!reducedMotion) {
+          applyEntranceVars(el, desc, idx, total);
+          el.classList.add("is-entering");
+          el.addEventListener(
+            "animationend",
+            () => {
+              el.classList.remove("is-entering");
+            },
+            { once: true }
+          );
+        }
+        state.renderedItems.set(desc.key, el);
+        frag.appendChild(el);
+      });
+      pileLayer.appendChild(frag);
       return;
     }
 
-    if (sendStatus === "sent") {
-      els.sendBtn.disabled = false;
-      els.sendBtn.classList.add("is-sent");
-      els.sendBtnIcon.innerHTML = `
-        <svg class="check-svg" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
-      `;
-      els.sendBtnText.textContent = "Sent";
-      return;
+    // Delta mode: keep matching nodes, fly out removed nodes, fly in new wave
+    const nextKeys = new Set(items.map((d) => d.key));
+
+    for (const [key, existingEl] of state.renderedItems.entries()) {
+      if (!nextKeys.has(key)) {
+        state.renderedItems.delete(key);
+        if (reducedMotion) {
+          existingEl.remove();
+        } else {
+          const outX = Math.round((hashSeed(key.length * 31) - 0.5) * 140);
+          existingEl.style.setProperty("--out-x", `${outX}px`);
+          existingEl.classList.remove("is-entering", "is-sending-away");
+          existingEl.classList.add("is-exiting");
+          existingEl.addEventListener(
+            "animationend",
+            () => {
+              existingEl.remove();
+            },
+            { once: true }
+          );
+        }
+      }
     }
 
-    els.sendBtnIcon.innerHTML = "";
-    els.sendBtn.disabled = amount <= 0;
-    els.sendBtnText.textContent = `Send ${formatMoneyText(amount, country)}`;
+    const newDescriptors = [];
+    for (const desc of items) {
+      if (!state.renderedItems.has(desc.key)) {
+        newDescriptors.push(desc);
+      }
+    }
+
+    const frag = document.createDocumentFragment();
+    let newIdx = 0;
+    const totalNew = newDescriptors.length;
+
+    for (const desc of items) {
+      const existingEl = state.renderedItems.get(desc.key);
+      if (existingEl) {
+        applyPlacementVars(existingEl, desc);
+        // Update image/label in case USD/BRL mix shifted with higher amount
+        const img = existingEl.querySelector("img");
+        if (img && img.getAttribute("src") !== desc.note.src) {
+          img.src = desc.note.src;
+          img.className = `bill-img ${desc.note.frameClass || ""}`.trim();
+        }
+        const strapLabel = existingEl.querySelector(".stack-strap-label");
+        if (strapLabel && strapLabel.textContent !== desc.note.label) {
+          strapLabel.textContent = desc.note.label;
+        }
+      } else {
+        const el = createBillElement(desc);
+        applyPlacementVars(el, desc);
+        if (!reducedMotion && mode !== "resize") {
+          applyEntranceVars(el, desc, newIdx, totalNew);
+          el.classList.add("is-entering");
+          el.addEventListener(
+            "animationend",
+            () => {
+              el.classList.remove("is-entering");
+            },
+            { once: true }
+          );
+        }
+        newIdx += 1;
+        state.renderedItems.set(desc.key, el);
+        frag.appendChild(el);
+      }
+    }
+
+    pileLayer.appendChild(frag);
   }
 
-  function clearSendTimers() {
-    while (state.timers.length) {
-      clearTimeout(state.timers.pop());
+  function updateAllUI(renderMode) {
+    const currency = CURRENCIES[state.currencyCode];
+    updateCurrencyDisplay(currency);
+
+    const formatted = state.amount > 0 ? formatNumber(state.amount, currency) : "";
+    if (document.activeElement !== amountInput) {
+      amountInput.value = formatted;
+    }
+    updateInputSizeClass(formatted);
+    updateBreakdown(state.amount, currency);
+    syncControls(state.amount, currency);
+    renderPile(renderMode);
+  }
+
+  function setAmount(nextAmount, renderMode) {
+    const clamped = Math.max(0, Math.floor(Number.isFinite(nextAmount) ? nextAmount : 0));
+    const prev = state.amount;
+    state.amount = clamped;
+
+    const currency = CURRENCIES[state.currencyCode];
+    const formatted = clamped > 0 ? formatNumber(clamped, currency) : "";
+    amountInput.value = formatted;
+    updateInputSizeClass(formatted);
+    updateBreakdown(clamped, currency);
+    syncControls(clamped, currency);
+
+    if (renderMode) {
+      renderPile(renderMode);
+    } else if (clamped > prev && prev === 0) {
+      renderPile("full-enter");
+    } else {
+      renderPile("delta-wave");
     }
   }
 
-  function resetSendStateIfActive() {
-    if (state.sendStatus !== "idle") {
-      clearSendTimers();
-      state.sendStatus = "idle";
-      els.pileCanvas.classList.remove("is-streaming");
-      renderSendButton();
+  function cancelSendSequence() {
+    for (const id of state.sendTimers) {
+      window.clearTimeout(id);
     }
-  }
-
-  function updateAll(caretDigitIndex = null) {
-    renderCurrencySymbols();
-    renderInputValue(caretDigitIndex);
-    renderPresetsAndClear();
-    renderBreakdown();
-    renderSendButton();
-    renderPile();
-  }
-
-  function handleAmountInput(event) {
-    resetSendStateIfActive();
-
-    const input = els.amountInput;
-    const rawVal = input.value;
-    const selStart = input.selectionStart ?? rawVal.length;
-
-    let digitsBeforeCaret = normalizeDigits(rawVal.slice(0, selStart)).length;
-    let digits = normalizeDigits(rawVal);
-
-    if (
-      event.inputType === "deleteContentBackward" &&
-      digits === String(state.amount || "") &&
-      digits.length > 0 &&
-      digitsBeforeCaret > 0
-    ) {
-      digits = digits.slice(0, digitsBeforeCaret - 1) + digits.slice(digitsBeforeCaret);
-      digitsBeforeCaret -= 1;
-    }
-
-    if (digits === "") {
-      state.amount = 0;
-      updateAll(0);
-      return;
-    }
-
-    let numeric = Number(digits);
-    if (!Number.isFinite(numeric)) numeric = MAX_AMOUNT;
-    if (numeric > MAX_AMOUNT) {
-      numeric = MAX_AMOUNT;
-      digitsBeforeCaret = String(numeric).length;
-    }
-
-    state.amount = numeric;
-    updateAll(digitsBeforeCaret);
-  }
-
-  function handleCountryChange() {
-    resetSendStateIfActive();
-    const selected = COUNTRIES.find((c) => c.id === els.countrySelect.value);
-    if (!selected) return;
-    state.country = selected;
-    buildBillDefinitions(state.country);
-    updateAll();
-  }
-
-  function handlePresetClick(presetValue) {
-    resetSendStateIfActive();
-    state.amount = presetValue;
-    updateAll();
-  }
-
-  function handleClear() {
-    resetSendStateIfActive();
-    state.amount = 0;
-    updateAll(0);
-    els.amountInput.focus();
+    state.sendTimers = [];
+    state.isSending = false;
+    sendBtn.classList.remove("is-sending", "is-sent");
   }
 
   function handleSend() {
-    if (state.amount <= 0 || state.sendStatus === "sending") return;
-    if (state.sendStatus === "sent") {
-      resetSendStateIfActive();
+    if (state.amount <= 0 || state.isSending) return;
+
+    const currency = CURRENCIES[state.currencyCode];
+    const reducedMotion = motionQuery.matches;
+    state.isSending = true;
+    clearBtn.disabled = true;
+    sendBtn.disabled = true;
+    sendBtn.classList.remove("is-sent");
+    sendBtn.classList.add("is-sending");
+    sendBtnLabel.textContent = "Sending...";
+
+    const nodes = Array.from(state.renderedItems.values());
+    if (!reducedMotion) {
+      const total = nodes.length;
+      nodes.forEach((el, idx) => {
+        const s1 = hashSeed(idx * 29 + 11);
+        const s2 = hashSeed(idx * 43 + 23);
+        const delay = total <= 1 ? 0 : Math.round((idx / total) * 280);
+        const sendX = Math.round(460 + s1 * 260);
+        const sendY = Math.round((s2 - 0.5) * 90);
+        const sendRot = Math.round(14 + s1 * 26);
+
+        el.style.setProperty("--send-delay", `${delay}ms`);
+        el.style.setProperty("--send-x", `${sendX}px`);
+        el.style.setProperty("--send-y", `${sendY}px`);
+        el.style.setProperty("--send-rot", `${sendRot}deg`);
+        el.classList.remove("is-entering", "is-exiting");
+        el.classList.add("is-sending-away");
+      });
+    } else {
+      pileLayer.style.opacity = "0";
+    }
+
+    const spinnerDuration = reducedMotion ? 320 : 800;
+    const sentPauseDuration = 1250;
+
+    const t1 = window.setTimeout(() => {
+      sendBtn.classList.remove("is-sending");
+      sendBtn.classList.add("is-sent");
+      sendBtnLabel.textContent = "Sent";
+    }, spinnerDuration);
+
+    const t2 = window.setTimeout(() => {
+      state.isSending = false;
+      sendBtn.classList.remove("is-sending", "is-sent");
+      pileLayer.style.opacity = "";
+      syncControls(state.amount, currency);
+      renderPile("full-enter");
+    }, spinnerDuration + sentPauseDuration);
+
+    state.sendTimers.push(t1, t2);
+  }
+
+  // Handle live formatted numeric input while preserving caret position
+  amountInput.addEventListener("keydown", (e) => {
+    if (state.isSending) {
+      e.preventDefault();
       return;
     }
 
-    clearSendTimers();
-    state.sendStatus = "sending";
-    renderSendButton();
-    els.pileCanvas.classList.add("is-streaming");
+    // Make Backspace over a grouping separator delete the preceding digit naturally
+    if (e.key === "Backspace" && amountInput.selectionStart === amountInput.selectionEnd) {
+      const pos = amountInput.selectionStart || 0;
+      if (pos > 0) {
+        const prevChar = amountInput.value[pos - 1];
+        if (normalizeDigits(prevChar) === "") {
+          e.preventDefault();
+          const before = amountInput.value.slice(0, pos - 1);
+          const after = amountInput.value.slice(pos);
+          const beforeDigits = normalizeDigits(before);
+          const trimmedDigits = beforeDigits.slice(0, -1) + normalizeDigits(after);
+          applyTypedDigits(trimmedDigits, Math.max(0, beforeDigits.length - 1));
+        }
+      }
+    }
+  });
 
-    const isReduced = reducedMotionQuery.matches;
-    const streamDuration = isReduced ? 180 : 720;
-    const sentDuration = 1800;
+  function applyTypedDigits(rawDigits, targetDigitsLeftOfCaret) {
+    const cleanDigits = rawDigits.slice(0, MAX_INPUT_DIGITS);
+    const nextAmount = cleanDigits === "" ? 0 : Number(cleanDigits);
+    const prevAmount = state.amount;
+    state.amount = nextAmount;
 
-    state.timers.push(
-      setTimeout(() => {
-        state.sendStatus = "sent";
-        renderSendButton();
+    const currency = CURRENCIES[state.currencyCode];
+    const formatted = nextAmount > 0 ? formatNumber(nextAmount, currency) : "";
+    amountInput.value = formatted;
 
-        state.timers.push(
-          setTimeout(() => {
-            state.sendStatus = "idle";
-            els.pileCanvas.classList.remove("is-streaming");
-            renderSendButton();
-          }, sentDuration)
-        );
-      }, streamDuration)
-    );
+    // Restore caret position right after `targetDigitsLeftOfCaret` digits
+    let seenDigits = 0;
+    let newCaret = 0;
+    while (newCaret < formatted.length && seenDigits < targetDigitsLeftOfCaret) {
+      if (normalizeDigits(formatted[newCaret]) !== "") {
+        seenDigits += 1;
+      }
+      newCaret += 1;
+    }
+    amountInput.setSelectionRange(newCaret, newCaret);
+
+    updateInputSizeClass(formatted);
+    updateBreakdown(nextAmount, currency);
+    syncControls(nextAmount, currency);
+
+    if (nextAmount > prevAmount) {
+      renderPile(prevAmount === 0 ? "full-enter" : "delta-wave");
+    } else if (nextAmount < prevAmount) {
+      renderPile("delta-wave");
+    }
   }
 
-  function init() {
-    populateCountryPicker();
-    buildBillDefinitions(state.country);
-    updateAll();
+  amountInput.addEventListener("input", () => {
+    if (state.isSending) return;
+    const raw = amountInput.value;
+    const selStart = amountInput.selectionStart || 0;
+    const digitsBeforeCaret = normalizeDigits(raw.slice(0, selStart)).length;
+    const allDigits = normalizeDigits(raw);
+    applyTypedDigits(allDigits, digitsBeforeCaret);
+  });
 
-    els.countrySelect.addEventListener("change", handleCountryChange);
-    els.amountInput.addEventListener("input", handleAmountInput);
-    els.clearBtn.addEventListener("click", handleClear);
-    els.sendBtn.addEventListener("click", handleSend);
-
-    for (const chip of els.presetChips) {
-      chip.addEventListener("click", () => {
-        handlePresetClick(Number(chip.dataset.preset));
-      });
-    }
-
-    let resizeRaf = null;
-    window.addEventListener("resize", () => {
-      if (resizeRaf) cancelAnimationFrame(resizeRaf);
-      resizeRaf = requestAnimationFrame(() => {
-        renderPile();
-      });
+  // Preset Chips
+  for (const chip of presetChips) {
+    chip.addEventListener("click", () => {
+      if (state.isSending) {
+        cancelSendSequence();
+      }
+      const presetVal = Number(chip.dataset.preset);
+      setAmount(presetVal, "full-enter");
     });
   }
 
-  init();
+  // Clear Button
+  clearBtn.addEventListener("click", () => {
+    if (state.isSending) return;
+    setAmount(0, "delta-wave");
+    amountInput.focus();
+  });
+
+  // Country Picker
+  countrySelect.addEventListener("change", () => {
+    if (state.isSending) {
+      cancelSendSequence();
+    }
+    state.currencyCode = countrySelect.value;
+    updateAllUI("full-enter");
+  });
+
+  // Send Button
+  sendBtn.addEventListener("click", handleSend);
+
+  // Re-layout cleanly on viewport resize without re-triggering entrance animation
+  let resizeRaf = null;
+  if (typeof ResizeObserver !== "undefined") {
+    const ro = new ResizeObserver(() => {
+      if (state.isSending) return;
+      if (resizeRaf) window.cancelAnimationFrame(resizeRaf);
+      resizeRaf = window.requestAnimationFrame(() => {
+        renderPile("resize");
+      });
+    });
+    ro.observe(pileStage);
+  }
+
+  // Initial boot render with visible entrance wave
+  updateAllUI("full-enter");
 })();

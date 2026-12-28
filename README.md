@@ -1,68 +1,96 @@
-# money-pile-send
+# Money Pile Send
 
-A tactile, static cash-pile visualiser built with vanilla HTML, CSS, and JavaScript. Type an amount or pick a preset chip (`1` to `10M`) to watch an illustrated banknote pile escalate from a single bill to a scattered heap, banded stacks, and an overflowing wall of fluttering notes. Press **Send** to watch the pile stream away.
-
-## Features
-
-- **Live formatted input**: Muted currency symbol, bold near-black digits, blue caret, and locale-aware thousands separators (with support for Persian/Arabic numerals in `fa-IR`).
-- **Progressive pile escalation**:
-  - `1`: Single banknote
-  - `2 - 499`: Scattered heap
-  - `500 - 9,999`: Banded currency stacks + loose notes
-  - `10,000 - 10,000,000+`: Wall of banded stacks with fluttering notes overflowing the card
-- **Smooth capped rendering**: Rendered bill elements are strictly capped at `220` using logarithmic scaling and banded stacks so `10,000,000` stays responsive on desktop and 390px mobile.
-- **Exact greedy denomination breakdown**: Shows the greedy note breakdown and approximate note count (noting coin remainders where applicable).
-- **Accessible & zero-dependency**: Keyboard navigable, `aria-live` updates, `prefers-reduced-motion` support, no external images, no fonts/CDNs, no tracking, and no accounts.
+A static cash-pile visualiser built with vanilla HTML, CSS, and JavaScript. Enter any amount or tap a preset chip to watch real banknote photos (and drawn illustrations where no freely licensed photo was available) fly onto the pile, scale logarithmically into banded stacks at high amounts, and stream away when you press Send.
 
 ## Supported Countries & Currencies
 
-Switching currencies keeps your typed number and redraws the banknotes, currency symbol, locale formatting, breakdown, and button label:
+- **United States (USD)** — `$` (real US $100, $50, and $1 photos mixed by amount)
+- **United Kingdom (GBP)** — `£` (real Bank of England £50 photo)
+- **Eurozone (EUR)** — `€` (real €100 Europa series photo)
+- **Iran (IRR)** — amounts displayed in `تومان` with `fa-IR` grouping and Persian digits (real 10,000 rials = 1,000 تومان photo)
+- **UAE (AED)** — `AED` (drawn SVG banknote illustrations)
+- **Saudi Arabia (SAR)** — `SAR` (real Saudi 10 riyals front-face photo)
+- **Türkiye (TRY)** — `₺` (real Turkish 200 lira photo)
+- **India (INR)** — `₹` with `en-IN` lakh/crore grouping (real ₹500 photo)
+- **Japan (JPY)** — `¥` (real ¥10,000 photo)
+- **China (CNY)** — `CN¥` (drawn SVG banknote illustrations)
+- **Canada (CAD)** — `CA$` (drawn SVG banknote illustrations)
+- **Australia (AUD)** — `A$` (drawn SVG banknote illustrations)
+- **Brazil (BRL)** — `R$` (real 200 and 100 reais photos mixed by amount)
+- **Switzerland (CHF)** — `CHF` (real Swiss 1000 francs photo, rotated horizontally)
 
-| Country / Region | Code | Symbol | Locale | Banknote Denominations |
-| --- | --- | --- | --- | --- |
-| United States | `USD` | `$` | `en-US` | 100, 50, 20, 10, 5, 2, 1 |
-| United Kingdom | `GBP` | `£` | `en-GB` | 50, 20, 10, 5 |
-| Eurozone | `EUR` | `€` | `de-DE` | 500, 200, 100, 50, 20, 10, 5 |
-| Iran | `IRR` | `تومان` | `fa-IR` | 100,000; 50,000; 20,000; 10,000; 5,000; 2,000; 1,000; 500; 200; 100 |
-| United Arab Emirates | `AED` | `AED` | `en-AE` | 1,000; 500; 200; 100; 50; 20; 10; 5 |
-| Saudi Arabia | `SAR` | `SAR` | `en-SA` | 500, 200, 100, 50, 20, 10, 5 |
-| Türkiye | `TRY` | `₺` | `tr-TR` | 200, 100, 50, 20, 10, 5 |
-| India | `INR` | `₹` | `en-IN` | 500, 200, 100, 50, 20, 10 |
-| Japan | `JPY` | `¥` | `ja-JP` | 10,000; 5,000; 2,000; 1,000 |
-| China | `CNY` | `CN¥` | `zh-CN` | 100, 50, 20, 10, 5, 1 |
-| Canada | `CAD` | `CA$` | `en-CA` | 100, 50, 20, 10, 5 |
-| Australia | `AUD` | `A$` | `en-AU` | 100, 50, 20, 10, 5 |
-| Brazil | `BRL` | `R$` | `pt-BR` | 200, 100, 50, 20, 10, 5, 2 |
-| Switzerland | `CHF` | `CHF` | `de-CH` | 1,000; 200; 100; 50; 20; 10 |
+## How to Run Locally
 
-## How to Run
+Place the banknote image files inside an `assets/` folder next to `index.html`:
 
-### Locally
-Open `index.html` directly in any modern browser, or serve the folder over HTTP:
+```text
+money-pile-send/
+├── index.html
+├── styles.css
+├── app.js
+├── README.md
+└── assets/
+    ├── usd-100.jpg
+    ├── usd-50.jpg
+    ├── usd-1.jpg
+    ├── gbp-50.jpg
+    ├── eur-100.jpg
+    ├── irr-10000.jpg
+    ├── sar-10.jpg
+    ├── try-200.jpg
+    ├── inr-500.jpg
+    ├── jpy-10000.jpg
+    ├── brl-200.jpg
+    ├── brl-100.jpg
+    └── chf-1000.jpg
+```
+
+Serve the folder with any static HTTP server:
 
 ```bash
 python3 -m http.server 8080
 ```
 
-Then visit `http://localhost:8080`.
+Then open `http://localhost:8080` in your browser.
 
-### GitHub Pages
-Push the repository to GitHub and enable **Settings -> Pages -> Deploy from a branch** (`main`, `/ (root)`). No build step is required.
+## Deploy to GitHub Pages
+
+1. Push `index.html`, `styles.css`, `app.js`, `README.md`, and the `assets/` directory to the root of a GitHub repository (for example on the `main` branch).
+2. In the repository on GitHub, open **Settings > Pages**.
+3. Under **Build and deployment**, set **Source** to **Deploy from a branch**, choose `main` and `/ (root)`, and save.
+4. Your site will be published as a static site with no build step required.
 
 ## Honest Limits
 
-- **Cash visualiser only**: This app does not send, receive, store, or convert real money, and there is no backend or exchange-rate conversion when switching currencies.
-- **Simplified illustrations**: Banknotes are abstract geometric SVG/CSS illustrations inspired by each currency's colour palette and denomination numerals—never photos, scans, or real portraits.
-- **Capped pile rendering**: Very large amounts (such as `10,000,000`) use logarithmic visual scaling and banded stacks capped at `220` DOM bill elements for smooth rendering.
-- **Coin remainders**: For currencies whose smallest circulating banknote is larger than `1` (such as `GBP` £5 or `JPY` ¥1,000), amounts below or not divisible by the smallest note report the remainder as coins in the breakdown line.
+- **Visualiser only:** This app does not send, store, verify, or convert real money, and it performs no currency exchange-rate calculations.
+- **No tracking or accounts:** Zero analytics, cookies, network API calls, or user accounts.
+- **Reproduction notice:** Banknote images are shown strictly for scale visualisation and educational display, not for reproduction.
+- **Specimen marks:** Some central-bank banknote images carry a `SPECIMEN` watermark from their issuing authority.
+- **Drawn currencies:** AED, CAD, AUD, and CNY use drawn SVG banknote illustrations in each currency's real colours because no verifiably free real banknote photo was available.
+- **Logarithmic visual cap:** Rendered DOM elements are capped around 216–220 items so `10,000,000` stays smooth; banded stacks represent larger bundles while the breakdown line computes the exact greedy denomination count.
+
+## Image Credits
+
+All banknote photographs are sourced via Wikimedia Commons:
+
+- **USD $100 / $50 / $1** — Federal Reserve, public domain
+- **GBP £50** — photo by Vintage Fan 5678, CC BY 4.0
+- **EUR €100** — European Central Bank, ECB reproduction terms (specimen image)
+- **IRR 10,000 rials** — Central Bank of Iran, public domain
+- **SAR 10 riyals (1968)** — Saudi Arabian Monetary Agency, public domain
+- **TRY 200 lira** — Central Bank of the Republic of Türkiye, public domain (specimen image)
+- **INR ₹500** — Reserve Bank of India, GODL-India (specimen image)
+- **JPY ¥10,000** — photo by RegoParkRen, CC BY 4.0
+- **BRL 200 / 100 reais** — Central Bank of Brazil, public domain
+- **CHF 1000 francs** — Swiss National Bank, public domain (specimen image)
+
+Note: Some central-bank images above carry a `SPECIMEN` mark, and AED, CAD, AUD, and CNY use drawn notes because no verifiably free real photo was found.
 
 ## Donate
 
-If you enjoy this project and want to support it:
-
-- **TON**: `UQAdlJHWw-2wkhmYEQDVb-bfsNdwKEFfF5T4MtuBSw5GJrdD`
-- **EVM**: `0xf38cAF0757B611fD625cA2c392b24D79025D62c9`
+- **TON:** `UQAdlJHWw-2wkhmYEQDVb-bfsNdwKEFfF5T4MtuBSw5GJrdD`
+- **EVM:** `0xf38cAF0757B611fD625cA2c392b24D79025D62c9`
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT License. See standard MIT terms for the code (`index.html`, `styles.css`, `app.js`). Banknote photographs remain subject to the respective public-domain or license terms listed under Image Credits above.

@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Money Pile Send — Cash Visualiser</title>
+    <meta
+      name="description"
+      content="Interactive banknote pile visualiser across 14 currencies. Visualiser only — does not send or convert real money."
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="top-bar">
+        <div class="brand">
+          <h1 class="brand-title">Money Pile</h1>
+          <span class="brand-subtitle">Cash visualiser</span>
+        </div>
+
+        <div class="country-control">
+          <label for="country-select" class="country-label">Currency</label>
+          <div class="select-wrap">
+            <select id="country-select" class="country-select" aria-label="Select country and currency"></select>
+            <svg class="select-chevron" viewBox="0 0 16 16" aria-hidden="true">
+              <path
+                d="M4 6l4 4 4-4"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </div>
+        </div>
+      </header>
+
+      <main class="stage-wrap">
+        <section class="card" aria-label="Cash amount composer">
+          <div class="card-body">
+            <div class="pile-stage" id="pile-stage" aria-hidden="true">
+              <svg id="bill-defs" class="bill-defs" aria-hidden="true"></svg>
+              <div class="pile-canvas" id="pile-canvas"></div>
+            </div>
+
+            <div class="amount-panel">
+              <label for="amount-input" class="sr-only">Amount</label>
+              <div class="amount-row" id="amount-row">
+                <span class="currency-symbol" id="currency-symbol-prefix">$</span>
+                <input
+                  id="amount-input"
+                  class="amount-input"
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="0"
+                  aria-describedby="breakdown-line"
+                />
+                <span class="currency-symbol currency-symbol-suffix is-hidden" id="currency-symbol-suffix"></span>
+              </div>
+
+              <div class="input-actions">
+                <button type="button" class="clear-btn" id="clear-btn" aria-label="Clear amount">
+                  Clear
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="presets-row" role="group" aria-label="Preset amounts">
+            <button type="button" class="preset-chip" data-preset="1">1</button>
+            <button type="button" class="preset-chip" data-preset="10">10</button>
+            <button type="button" class="preset-chip" data-preset="100">100</button>
+            <button type="button" class="preset-chip" data-preset="1000">1K</button>
+            <button type="button" class="preset-chip" data-preset="10000">10K</button>
+            <button type="button" class="preset-chip" data-preset="100000">100K</button>
+            <button type="button" class="preset-chip" data-preset="1000000">1M</button>
+            <button type="button" class="preset-chip" data-preset="10000000">10M</button>
+          </div>
+
+          <p class="breakdown-line" id="breakdown-line" aria-live="polite"></p>
+
+          <button type="button" class="send-btn" id="send-btn" aria-live="polite">
+            <span class="send-btn-icon" id="send-btn-icon" aria-hidden="true"></span>
+            <span class="send-btn-text" id="send-btn-text">Send $0</span>
+          </button>
+        </section>
+      </main>
+
+      <footer class="site-footer">
+        <p>
+          Honest notice: this is a cash visualiser only. It does not send, store, or convert real
+          money, and all banknotes are simplified geometric illustrations.
+        </p>
+      </footer>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>

@@ -290,7 +290,7 @@
   const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   function seededRandom(seed) {
-    let x = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
+    const x = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
     return x - Math.floor(x);
   }
 
@@ -306,9 +306,6 @@
   }
 
   function formatCompactDenom(denom, locale) {
-    if (denom >= 100000 && locale === "fa-IR") {
-      return formatNumber(denom, locale);
-    }
     return formatNumber(denom, locale);
   }
 
@@ -343,10 +340,7 @@
     for (const country of COUNTRIES) {
       const opt = document.createElement("option");
       opt.value = country.id;
-      opt.textContent =
-        country.code === "IRR"
-          ? `${country.name} (${country.code} - ${country.symbol})`
-          : `${country.name} (${country.code} - ${country.symbol})`;
+      opt.textContent = `${country.name} (${country.code} - ${country.symbol})`;
       els.countrySelect.appendChild(opt);
     }
     els.countrySelect.value = state.country.id;
@@ -412,12 +406,34 @@
     return chosen;
   }
 
+  function applyFlyProps(el, seed, index) {
+    const flyX = 340 + seededRandom(seed + 11) * 150;
+    const flyY = (seededRandom(seed + 23) - 0.5) * 70;
+    const flyR = (seededRandom(seed + 37) - 0.25) * 32;
+    const flyDelay = Math.min(260, Math.round(index * 1.5));
+    el.style.setProperty("--fly-x", `${flyX.toFixed(0)}px`);
+    el.style.setProperty("--fly-y", `${flyY.toFixed(0)}px`);
+    el.style.setProperty("--fly-r", `${flyR.toFixed(0)}deg`);
+    el.style.setProperty("--fly-delay", `${flyDelay}ms`);
+  }
+
+  function createBillSvg(countryId, denom) {
+    const svgNS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(svgNS, "svg");
+    svg.setAttribute("class", "bill-svg");
+    svg.setAttribute("aria-hidden", "true");
+
+    const use = document.createElementNS(svgNS, "use");
+    use.setAttribute("href", `#bill-${countryId}-${denom}`);
+    svg.appendChild(use);
+    return svg;
+  }
+
   function createBillElement(countryId, denom, options = {}) {
     const div = document.createElement("div");
     div.className = "bill";
-    if (options.isStackBase) div.classList.add("is-stack-base");
-    if (options.isStackTop) div.classList.add("is-stack-top");
     if (options.isFlutter) div.classList.add("is-flutter");
+    if (options.zIndex !== undefined) div.style.zIndex = String(options.zIndex);
 
     div.style.setProperty("--bx", `${options.x.toFixed(1)}px`);
     div.style.setProperty("--by", `${options.y.toFixed(1)}px`);
@@ -432,33 +448,118 @@
       div.style.setProperty("--fdelay", `${options.fdelay.toFixed(2)}s`);
     }
 
-    const flyX = 320 + seededRandom(options.seed + 11) * 140;
-    const flyY = (seededRandom(options.seed + 23) - 0.5) * 60;
-    const flyR = (seededRandom(options.seed + 37) - 0.25) * 34;
-    const flyDelay = Math.min(260, Math.round(options.index * 1.4));
-    div.style.setProperty("--fly-x", `${flyX.toFixed(0)}px`);
-    div.style.setProperty("--fly-y", `${flyY.toFixed(0)}px`);
-    div.style.setProperty("--fly-r", `${flyR.toFixed(0)}deg`);
-    div.style.setProperty("--fly-delay", `${flyDelay}ms`);
+    applyFlyProps(div, options.seed, options.index);
+    div.appendChild(createBillSvg(countryId, denom));
+    return div;
+  }
 
-    const svgNS = "http://www.w3.org/2000/svg";
-    const svg = document.createElementNS(svgNS, "svg");
-    svg.setAttribute("class", "bill-svg");
-    svg.setAttribute("aria-hidden", "true");
+  function createBandedStackElement(countryId, denom, bandLabel, options = {}) {
+    const stack = document.createElement("div");
+    stack.className = "cash-stack";
+    stack.style.zIndex = String(options.zIndex ?? 10);
 
-    const use = document.createElementNS(svgNS, "use");
-    use.setAttribute("href", `#bill-${countryId}-${denom}`);
-    svg.appendChild(use);
-    div.appendChild(svg);
+    const layers = Math.max(3, options.layers || 7);
+    const sliceStep = options.sliceStep ?? 3.4;
+    const stackRise = (layers - 1) * sliceStep;
 
-    if (options.bandLabel) {
-      const band = document.createElement("span");
-      band.className = "stack-band";
-      band.textContent = options.bandLabel;
-      div.appendChild(band);
+    stack.style.setProperty("--bx", `${options.x.toFixed(1)}px`);
+    stack.style.setProperty("--by", `${options.y.toFixed(1)}px`);
+    stack.style.setProperty("--br", `${options.rot.toFixed(1)}deg`);
+    stack.style.setProperty("--bs", `${(options.scale ?? 1).toFixed(3)}`);
+    stack.style.setProperty("--stack-rise", `${stackRise.toFixed(1)}px`);
+
+    applyFlyProps(stack, options.seed, options.index);
+
+    for (let layer = 0; layer < layers; layer++) {
+      const isTop = layer === layers - 1;
+      const slice = document.createElement("div");
+      slice.className = isTop ? "bill-slice is-stack-top" : "bill-slice";
+      const jitterX = (seededRandom(options.seed + layer * 7) - 0.5) * 0.9;
+      slice.style.setProperty("--slx", `${jitterX.toFixed(2)}px`);
+      slice.style.setProperty("--sly", `${(-layer * sliceStep).toFixed(2)}px`);
+      slice.appendChild(createBillSvg(countryId, denom));
+      stack.appendChild(slice);
     }
 
-    return div;
+    const strap = document.createElement("div");
+    strap.className = "stack-strap";
+    const strapLabel = document.createElement("span");
+    strapLabel.className = "stack-strap-label";
+    strapLabel.textContent = bandLabel;
+    strap.appendChild(strapLabel);
+    stack.appendChild(strap);
+
+    return stack;
+  }
+
+  function buildWallLayout(amount, isNarrow) {
+    // 100K -> ~4 stacks; 1M -> 7 stacks spilling above card top; 10M -> 12 massive taller stacks filling wider wall
+    if (amount < 150000) {
+      return {
+        stacks: [
+          { x: isNarrow ? -58 : -70, y: 4, rot: -5, layers: 9, scale: 0.96, z: 4 },
+          { x: isNarrow ? 58 : 70, y: 8, rot: 4, layers: 9, scale: 0.96, z: 5 },
+          { x: isNarrow ? -18 : -22, y: -14, rot: -2, layers: 10, scale: 0.95, z: 2 },
+          { x: isNarrow ? 26 : 30, y: -10, rot: 3, layers: 10, scale: 0.95, z: 3 },
+        ],
+        looseCount: 16,
+        flutterCount: 3,
+        flutterCeiling: isNarrow ? -76 : -88,
+        looseSpreadX: isNarrow ? 150 : 190,
+      };
+    }
+
+    if (amount < 4500000) {
+      // 1,000,000 tier: Row/wall of 7 banded stacks rising taller than the heap, spilling above card top
+      const xStepBack = isNarrow ? 64 : 74;
+      const xStepFront = isNarrow ? 68 : 78;
+      return {
+        stacks: [
+          // Back tall row (peaks above card top: y=-62 with 11 layers -> top reaches ~-123px)
+          { x: -1.5 * xStepBack, y: -54, rot: -4, layers: 11, scale: 0.94, z: 2 },
+          { x: -0.5 * xStepBack, y: -62, rot: -1.5, layers: 12, scale: 0.95, z: 3 },
+          { x: 0.5 * xStepBack, y: -60, rot: 2, layers: 12, scale: 0.95, z: 3 },
+          { x: 1.5 * xStepBack, y: -50, rot: 4.5, layers: 11, scale: 0.94, z: 2 },
+          // Mid-front row of stacks
+          { x: -xStepFront, y: 4, rot: -6, layers: 9, scale: 0.96, z: 6 },
+          { x: 0, y: 10, rot: 1.5, layers: 9, scale: 0.97, z: 7 },
+          { x: xStepFront, y: 6, rot: 5, layers: 9, scale: 0.96, z: 6 },
+        ],
+        looseCount: 22,
+        flutterCount: 6,
+        flutterCeiling: isNarrow ? -105 : -125,
+        looseSpreadX: isNarrow ? 175 : 225,
+      };
+    }
+
+    // 10,000,000+ tier: Noticeably bigger, wider, and taller wall of 12 massive stacks + overflowing flutter bills
+    const wBack = isNarrow ? 60 : 72;
+    const wMid = isNarrow ? 62 : 75;
+    const wFront = isNarrow ? 64 : 76;
+
+    return {
+      stacks: [
+        // Back wall row (4 towering 15-layer bundles, spilling well above the card top)
+        { x: -1.65 * wBack, y: -72, rot: -5.5, layers: 14, scale: 0.94, z: 2 },
+        { x: -0.55 * wBack, y: -82, rot: -1.5, layers: 16, scale: 0.95, z: 3 },
+        { x: 0.55 * wBack, y: -80, rot: 2, layers: 16, scale: 0.95, z: 3 },
+        { x: 1.65 * wBack, y: -70, rot: 5, layers: 14, scale: 0.94, z: 2 },
+        // Middle wall row (4 thick 12-layer bundles)
+        { x: -1.45 * wMid, y: -22, rot: -6, layers: 12, scale: 0.96, z: 6 },
+        { x: -0.48 * wMid, y: -28, rot: -2, layers: 13, scale: 0.96, z: 7 },
+        { x: 0.48 * wMid, y: -26, rot: 2.5, layers: 13, scale: 0.96, z: 7 },
+        { x: 1.45 * wMid, y: -20, rot: 6, layers: 12, scale: 0.96, z: 6 },
+        // Front wall row (4 bundles anchored behind the foreground scattered heap)
+        { x: -1.3 * wFront, y: 26, rot: -7, layers: 9, scale: 0.98, z: 10 },
+        { x: -0.42 * wFront, y: 30, rot: -1, layers: 10, scale: 0.98, z: 11 },
+        { x: 0.42 * wFront, y: 32, rot: 2.5, layers: 10, scale: 0.98, z: 11 },
+        { x: 1.3 * wFront, y: 26, rot: 6.5, layers: 9, scale: 0.98, z: 10 },
+      ],
+      looseCount: 24,
+      flutterCount: 15,
+      flutterCeiling: isNarrow ? -128 : -154,
+      looseSpreadX: isNarrow ? 190 : 250,
+    };
   }
 
   function renderPile() {
@@ -476,42 +577,43 @@
 
     const breakdown = computeGreedyBreakdown(amount, country.denominations);
     const isNarrow = window.innerWidth <= 640;
-    const logVal = Math.log10(amount); // 0 at 1, 1 at 10, ..., 7 at 10M
     const spreadX = isNarrow ? 0.78 : 1;
     const spreadY = isNarrow ? 0.82 : 1;
-
     let renderedCount = 0;
 
-    // Stage 1: Single bill (amount === 1, or single smallest note at amount < 5)
+    // Stage 1: Amount === 1 (or single tiny bill < 5) -> One bill
     if (amount === 1 || (amount < 5 && breakdown.totalNotes <= 1)) {
       const denom = breakdown.items[0]
         ? breakdown.items[0].denom
         : country.denominations[country.denominations.length - 1];
-      const bill = createBillElement(country.id, denom, {
-        x: 0,
-        y: 2,
-        rot: -5,
-        scale: 1.06,
-        seed: 1,
-        index: 0,
-      });
-      canvas.appendChild(bill);
+      canvas.appendChild(
+        createBillElement(country.id, denom, {
+          x: 0,
+          y: 2,
+          rot: -5,
+          scale: 1.06,
+          zIndex: 10,
+          seed: 1,
+          index: 0,
+        })
+      );
       return;
     }
 
-    // Stage 2: Scattered heap (amount < 500)
-    if (amount < 500) {
-      const count = Math.min(26, Math.max(3, Math.round(3 + logVal * 7.8)));
+    // Stage 2: 2 .. 999 -> A few bills / light scattered heap (100 = ~9 bills)
+    if (amount < 1000) {
+      const logVal = Math.log10(amount);
+      const count = Math.min(16, Math.max(3, Math.round(2 + logVal * 3.6)));
       const denoms = pickBillDenomsForVisual(country, breakdown, count);
 
       for (let i = 0; i < count && renderedCount < MAX_RENDERED_BILLS; i++) {
-        const r1 = seededRandom(i * 3 + 1);
-        const r2 = seededRandom(i * 3 + 2);
-        const r3 = seededRandom(i * 3 + 3);
-        const radius = 14 + logVal * 16;
-        const x = (r1 - 0.5) * radius * 1.45 * spreadX;
-        const y = (r2 - 0.5) * radius * 0.9 * spreadY - i * 0.55;
-        const rot = (r3 - 0.5) * 34;
+        const r1 = seededRandom(i * 5 + 1);
+        const r2 = seededRandom(i * 5 + 2);
+        const r3 = seededRandom(i * 5 + 3);
+        const radius = 16 + logVal * 15;
+        const x = (r1 - 0.5) * radius * 1.4 * spreadX;
+        const y = (r2 - 0.5) * radius * 0.85 * spreadY - i * 0.5;
+        const rot = (r3 - 0.5) * 32;
 
         canvas.appendChild(
           createBillElement(country.id, denoms[i], {
@@ -519,7 +621,8 @@
             y,
             rot,
             scale: 0.96 + (i / count) * 0.08,
-            seed: i + 10,
+            zIndex: 10 + i,
+            seed: i + 20,
             index: renderedCount++,
           })
         );
@@ -527,109 +630,131 @@
       return;
     }
 
-    // Stage 3 & 4: Banded stacks -> Wall of stacks + fluttering overflowing bills
-    const isWallStage = amount >= 10000;
-    const totalBudget = Math.min(
-      MAX_RENDERED_BILLS,
-      Math.max(24, Math.round(14 + Math.pow(logVal - 2, 1.32) * 32))
-    );
+    // Stage 3: 1,000 .. 99,999 -> Scattered heap + 1 or 2 prominent neat banded stacks
+    if (amount < 100000) {
+      const isTenKPlus = amount >= 5000;
+      const stackSpecs = isTenKPlus
+        ? [
+            { x: isNarrow ? -50 : -62, y: -14, rot: -6, layers: 8, scale: 0.98, z: 4 },
+            { x: isNarrow ? 50 : 62, y: -8, rot: 4.5, layers: 8, scale: 0.98, z: 5 },
+          ]
+        : [{ x: isNarrow ? -34 : -42, y: -12, rot: -4, layers: 7, scale: 0.98, z: 4 }];
 
-    const stackCount = isWallStage
-      ? Math.min(22, Math.max(6, Math.round(5 + (logVal - 3.5) * 4.7)))
-      : Math.min(5, Math.max(2, Math.round(1.5 + (logVal - 2.5) * 2.4)));
+      const looseCount = isTenKPlus ? 16 : 11;
+      const denomsPool = pickBillDenomsForVisual(country, breakdown, stackSpecs.length + looseCount);
 
-    const layersPerStack = isWallStage ? 5 : 4;
-    const stackLayerBudget = Math.min(totalBudget - 8, stackCount * layersPerStack);
-    const actualStacks = Math.floor(stackLayerBudget / layersPerStack);
+      for (let s = 0; s < stackSpecs.length; s++) {
+        const spec = stackSpecs[s];
+        if (renderedCount + spec.layers >= MAX_RENDERED_BILLS) break;
+        const denom = denomsPool[s % denomsPool.length];
+        const bandLabel = formatCompactDenom(denom, country.locale);
 
-    const flutterCount = isWallStage
-      ? Math.min(22, Math.max(6, Math.round((logVal - 3.6) * 6)))
-      : 0;
+        canvas.appendChild(
+          createBandedStackElement(country.id, denom, bandLabel, {
+            x: spec.x,
+            y: spec.y,
+            rot: spec.rot,
+            layers: spec.layers,
+            scale: spec.scale,
+            zIndex: spec.z,
+            seed: 40 + s * 13,
+            index: renderedCount,
+          })
+        );
+        renderedCount += spec.layers + 1;
+      }
 
-    const looseCount = Math.max(
-      4,
-      Math.min(48, totalBudget - actualStacks * layersPerStack - flutterCount)
-    );
+      // Scattered heap tucked slightly lower / in front so both stacks remain clearly visible
+      for (let i = 0; i < looseCount && renderedCount < MAX_RENDERED_BILLS; i++) {
+        const r1 = seededRandom(i * 11 + 81);
+        const r2 = seededRandom(i * 11 + 82);
+        const r3 = seededRandom(i * 11 + 83);
+        const x = (r1 - 0.5) * (isNarrow ? 136 : 176);
+        const y = 18 + (r2 - 0.5) * (isNarrow ? 54 : 66);
+        const rot = (r3 - 0.5) * 42;
+        const denom = denomsPool[(stackSpecs.length + i) % denomsPool.length];
 
-    const denomsPool = pickBillDenomsForVisual(
-      country,
-      breakdown,
-      actualStacks + looseCount + flutterCount
-    );
-
-    // Arrange stacks in rows (back row higher, front row lower)
-    const cols = isWallStage ? (isNarrow ? 4 : 5) : Math.min(3, actualStacks);
-    const rows = Math.ceil(actualStacks / cols);
-
-    for (let s = 0; s < actualStacks; s++) {
-      const row = Math.floor(s / cols);
-      const col = s % cols;
-      const itemsInRow = row === rows - 1 ? actualStacks - row * cols : cols;
-      const colOffset = col - (itemsInRow - 1) / 2;
-
-      const jitterX = (seededRandom(s * 7 + 5) - 0.5) * 14;
-      const jitterY = (seededRandom(s * 7 + 9) - 0.5) * 10;
-
-      const baseX = colOffset * (isWallStage ? 50 : 54) * spreadX + jitterX;
-      const baseY = (row - (rows - 1) / 2) * (isWallStage ? 22 : 24) * spreadY + 26 + jitterY;
-      const stackRot = (seededRandom(s * 11 + 3) - 0.5) * (isWallStage ? 14 : 18);
-      const denom = denomsPool[s % denomsPool.length];
-      const bandLabel = formatCompactDenom(denom, country.locale);
-
-      for (let layer = 0; layer < layersPerStack; layer++) {
-        if (renderedCount >= MAX_RENDERED_BILLS) break;
-        const isTop = layer === layersPerStack - 1;
         canvas.appendChild(
           createBillElement(country.id, denom, {
-            x: baseX + layer * 0.4,
-            y: baseY - layer * 4.5,
-            rot: stackRot,
-            scale: isWallStage ? 0.92 : 0.95,
-            isStackBase: !isTop,
-            isStackTop: isTop,
-            bandLabel: isTop ? bandLabel : "",
-            seed: s * 10 + layer,
+            x,
+            y,
+            rot,
+            scale: 0.94,
+            zIndex: 14 + i,
+            seed: 200 + i,
             index: renderedCount++,
           })
         );
       }
+      return;
     }
 
-    // Scattered bills around / atop the stacks
-    for (let i = 0; i < looseCount && renderedCount < MAX_RENDERED_BILLS; i++) {
-      const r1 = seededRandom(i * 13 + 101);
-      const r2 = seededRandom(i * 13 + 102);
-      const r3 = seededRandom(i * 13 + 103);
+    // Stage 4: 100,000 -> 1,000,000 -> 10,000,000+ Wall of stacks + fluttering overflowing bills
+    const layout = buildWallLayout(amount, isNarrow);
+    const denomsPool = pickBillDenomsForVisual(
+      country,
+      breakdown,
+      layout.stacks.length + layout.looseCount + layout.flutterCount
+    );
 
-      const xRange = (isWallStage ? 195 : 135) * spreadX;
-      const yRange = (isWallStage ? 125 : 90) * spreadY;
-      const x = (r1 - 0.5) * xRange;
-      const y = (r2 - 0.5) * yRange - (isWallStage ? 14 : 4);
-      const rot = (r3 - 0.5) * 44;
-      const denom = denomsPool[(actualStacks + i) % denomsPool.length];
+    for (let s = 0; s < layout.stacks.length; s++) {
+      const spec = layout.stacks[s];
+      const maxRemaining = MAX_RENDERED_BILLS - renderedCount - layout.flutterCount - 8;
+      if (maxRemaining <= 4) break;
+      const layers = Math.min(spec.layers, maxRemaining - 1);
+      const denom = denomsPool[s % denomsPool.length];
+      const bandLabel = formatCompactDenom(denom, country.locale);
+
+      canvas.appendChild(
+        createBandedStackElement(country.id, denom, bandLabel, {
+          x: spec.x,
+          y: spec.y,
+          rot: spec.rot,
+          layers,
+          scale: spec.scale,
+          zIndex: spec.z,
+          seed: 100 + s * 17,
+          index: renderedCount,
+        })
+      );
+      renderedCount += layers + 1;
+    }
+
+    // Foreground scattered heap around the base of the wall
+    for (let i = 0; i < layout.looseCount && renderedCount < MAX_RENDERED_BILLS - layout.flutterCount; i++) {
+      const r1 = seededRandom(i * 13 + 301);
+      const r2 = seededRandom(i * 13 + 302);
+      const r3 = seededRandom(i * 13 + 303);
+
+      const x = (r1 - 0.5) * layout.looseSpreadX;
+      const y = 34 + (r2 - 0.5) * (isNarrow ? 54 : 68);
+      const rot = (r3 - 0.5) * 46;
+      const denom = denomsPool[(layout.stacks.length + i) % denomsPool.length];
 
       canvas.appendChild(
         createBillElement(country.id, denom, {
           x,
           y,
           rot,
-          scale: isWallStage ? 0.88 : 0.92,
-          seed: 300 + i,
+          scale: 0.9,
+          zIndex: 20 + i,
+          seed: 400 + i,
           index: renderedCount++,
         })
       );
     }
 
-    // Fluttering bills overflowing the card at high amounts
-    for (let f = 0; f < flutterCount && renderedCount < MAX_RENDERED_BILLS; f++) {
-      const r1 = seededRandom(f * 17 + 501);
-      const r2 = seededRandom(f * 17 + 502);
-      const r3 = seededRandom(f * 17 + 503);
+    // Fluttering / tilted bills overflowing the top and edges of the card
+    for (let f = 0; f < layout.flutterCount && renderedCount < MAX_RENDERED_BILLS; f++) {
+      const r1 = seededRandom(f * 19 + 701);
+      const r2 = seededRandom(f * 19 + 702);
+      const r3 = seededRandom(f * 19 + 703);
 
-      const x = (r1 - 0.5) * (isNarrow ? 210 : 250);
-      const y = -58 - r2 * (isNarrow ? 58 : 78);
-      const rot = (r3 - 0.5) * 56;
-      const denom = denomsPool[(actualStacks + looseCount + f) % denomsPool.length];
+      const xSpan = isNarrow ? 215 : 275;
+      const x = (r1 - 0.5) * xSpan;
+      const y = layout.flutterCeiling + r2 * 48;
+      const rot = (r3 - 0.5) * 62;
+      const denom = denomsPool[(layout.stacks.length + layout.looseCount + f) % denomsPool.length];
 
       canvas.appendChild(
         createBillElement(country.id, denom, {
@@ -637,13 +762,14 @@
           y,
           rot,
           scale: 0.84 + r1 * 0.12,
+          zIndex: 55 + f,
           isFlutter: true,
           fx: (r2 - 0.5) * 14,
-          fy: 6 + r3 * 8,
-          fr: (r1 - 0.5) * 16,
-          fd: 2.6 + r2 * 1.8,
-          fdelay: -(r3 * 2.5),
-          seed: 700 + f,
+          fy: 7 + r3 * 9,
+          fr: (r1 - 0.5) * 18,
+          fd: 2.5 + r2 * 1.7,
+          fdelay: -(r3 * 2.4),
+          seed: 800 + f,
           index: renderedCount++,
         })
       );
@@ -793,7 +919,6 @@
     let digitsBeforeCaret = normalizeDigits(rawVal.slice(0, selStart)).length;
     let digits = normalizeDigits(rawVal);
 
-    // Handle Backspace pressed immediately after a thousands separator
     if (
       event.inputType === "deleteContentBackward" &&
       digits === String(state.amount || "") &&
